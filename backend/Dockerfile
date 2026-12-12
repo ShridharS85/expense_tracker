@@ -8,10 +8,16 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 # Set the working directory
 WORKDIR /app
 
-# Copy all backend project files
-COPY . .
+# Copy pom.xml first so the dependencies are cached
+COPY pom.xml .
 
-# Compile the code and generate the JAR without running tests
+# Download the dependencies
+RUN mvn dependency:go-offline
+
+# Copy the source code
+COPY src ./src
+
+# Generate the JAR without running tests
 RUN mvn clean package -DskipTests
 
 

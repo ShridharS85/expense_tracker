@@ -122,6 +122,7 @@ GITHUB =========================================================================
 
 
 
+<!-- ------------------------------------------------------------------------ -->
 
 
 
@@ -133,3 +134,84 @@ GITHUB =========================================================================
 
 
 
+
+<!-- ------------------------------------------------------------------------ -->
+
+DOCKER WITH COMPOSE ============================================================================
+
+1. Folder structure -> docker-compose.yml and .env stay in the root
+    expense_tracker/
+      backend/    -> Dockerfile, .dockerignore
+      frontend/   -> Dockerfile, .dockerignore, nginx.conf
+      docker-compose.yml
+      .env
+2. backend/Dockerfile -> multi-stage -> build with Maven, run with a small JRE image
+    -> add .dockerignore (target/, .git, .env)
+3. frontend/Dockerfile -> multi-stage -> build with Node, serve with nginx
+    -> add .dockerignore (node_modules/, dist/, .git, .env)
+4. frontend/nginx.conf -> serves React and forwards /api and OAuth paths to the backend container
+    backend:8080 -> use the container name "backend" (from docker-compose.yml), not localhost
+    /oauth2/callback -> React page, served by nginx, not sent to the backend
+    keep VITE_API_URL empty -> API calls stay relative (/api/...)
+
+5. .env (root) -> read by docker-compose.yml -> variable names must match what application.properties reads
+    DB_NAME=expense_tracker
+    DB_USERNAME=postgres
+    DB_PASSWORD=
+    JWT_SECRET=
+    JWT_EXPIRATION=86400000
+    GOOGLE_CLIENT_ID=         -> optional
+    GOOGLE_CLIENT_SECRET=     -> optional
+    FRONTEND_URL=http://localhost:5173
+    -> FRONTEND_URL must match the URL you open in the browser exactly -> used by CORS in SecurityConfig
+    -> .env stays in .gitignore -> commit a .env.example with empty values
+    -> generate JWT_SECRET -> openssl rand -base64 48
+
+6. docker-compose.yml (root) -> should contain all the containers
+    postgres  -> image postgres:17-alpine -> data volume postgres-data -> healthcheck with pg_isready
+    backend   -> built from ./backend -> DB host is postgres, not localhost -> starts only after postgres is healthy -> port 8080:8080
+    frontend  -> built from ./frontend -> port 5173:80 -> starts after backend
+    -> all values come from .env -> nothing hardcoded in the compose file
+    -> backend and frontend images must be built before the containers can run
+    -> containers talk to each other by service name
+
+7. Build the images -> run from the root folder
+   postgres image is not built               -> it is pulled from Docker Hub on first run
+-- docker compose build                      -> builds backend and frontend from their Dockerfiles
+-- docker compose build backend              -> build only one service
+-- docker compose build --no-cache backend   -> fresh build, ignores cached layers
+-- docker images                             -> check the built images
+-- docker compose up -d --build              -> also builds before starting use it to build and run in one command
+    
+
+8. Run from the root folder
+-- docker compose up -d
+-- docker compose ps
+-- docker compose logs -f backend
+Open http://localhost:5173
+-> stop the Vite dev server (npm run dev) first -> it also uses port 5173
+
+9. Stop
+-- docker compose down
+-- docker compose down -v   -> also deletes the postgres-data volume (all DB data)
+
+10. After code changes -> rebuild only that service
+-- docker compose up -d --build backend
+
+11. Build and push images to Docker Hub
+-- docker login
+-- docker build -t shridhars85/expense-backend:v1.0.0 ./backend
+-- docker build -t shridhars85/expense-frontend:v1.0.0 ./frontend
+-- docker push shridhars85/expense-backend:v1.0.0
+-- docker push shridhars85/expense-frontend:v1.0.0
+-- use a version tag like v1.0.0 along with latest
+    image already built locally -> tag it instead of building again
+-- docker tag SOURCE_IMAGE shridhars85/expense-backend:v1.0.0
+
+12. Common problems
+    Backend exits at start -> DB not ready or wrong env names -> docker compose logs backend
+    Port 5173 already in use -> Vite dev server still running -> stop it
+    403 Invalid CORS request -> FRONTEND_URL does not match the browser URL -> fix .env -> docker compose up -d
+    502 from nginx -> backend not running -> docker compose ps
+    Changed .env but nothing changed -> recreate the containers -> docker compose up -d
+    Changed code but old version runs -> image not rebuilt -> docker compose up -d --build

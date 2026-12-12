@@ -1,8 +1,3 @@
-
-# These steps are separate so Docker can reuse the dependency-installation cache when only your React source code changes.
-# Copy package files
-# Install dependencies from package-lock.json
-
 # ================================
 # BUILD STAGE
 # ================================
@@ -13,7 +8,7 @@ FROM node:24-alpine AS build
 # Set the working directory
 WORKDIR /app
 
-# Copy package files
+# Copy package files first so Docker can reuse the dependency cache when only the React source code changes
 COPY package*.json ./
 
 # Install dependencies from package-lock.json
@@ -31,10 +26,9 @@ RUN npm run build
 # ================================
 
 # After npm run build, React generates static files in the dist/ folder, including HTML, CSS, JavaScript, and images.
-# NGINX serves these static files to users through their browsers on port 80.
-# NGINX is a lightweight production server that runs the frontend efficiently without needing the Vite development server.
+# NGINX serves the static files from dist/ (HTML, CSS, JavaScript, images) on port 80
+# It is a lightweight production server, so the Vite development server is not needed
 
-# Use NGINX to serve the production frontend
 FROM nginx:alpine
 
 # Copy the built files from the build stage to NGINX
