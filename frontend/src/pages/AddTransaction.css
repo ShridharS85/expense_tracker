@@ -1,0 +1,36 @@
+.add-page { display: flex; flex-direction: column; gap: 16px; }
+.add-page .surface-card { padding: 20px; }
+.add-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
+.add-side { display: flex; flex-direction: column; gap: 16px; }
+
+.amount-box { text-align: center; padding: 8px 0 2px; }
+.amount-box .k { color: var(--text-3); font-weight: 700; font-size: 13px; }
+.amount-in { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; }
+.amount-in .rs { font-size: 30px; font-weight: 800; color: var(--text-3); }
+.amount-in input { border: 0; background: none; outline: none; font-size: 44px; font-weight: 800; letter-spacing: -0.03em; width: 210px; text-align: left; color: var(--text); padding: 0; }
+.amount-in input::placeholder { color: var(--text-4); }
+
+.field { margin-top: 16px; }
+.field label { display: block; font-size: 13px; font-weight: 800; margin-bottom: 8px; }
+.field input[type="text"], .field input[type="date"], .field select { width: 100%; height: 48px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); padding: 0 14px; font-weight: 600; font-size: 14.5px; outline: none; color: var(--text); }
+.field input:focus, .field select:focus { border-color: var(--brand-600); }
+
+.add-date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.save-btn { width: 100%; margin-top: 22px; background: var(--brand-600); color: #fff; border-radius: 15px; padding: 16px; position: sticky; bottom: 14px; z-index: 3; font-weight: 800; font-size: 15.5px; box-shadow: 0 12px 26px rgba(79, 70, 229, 0.32); display: flex; align-items: center; justify-content: center; gap: 9px; }
+.save-btn:hover { background: var(--brand-500); }
+.save-btn:disabled { opacity: 0.65; cursor: wait; }
+.form-err { color: var(--expense); font-weight: 700; font-size: 13px; margin-top: 12px; text-align: center; min-height: 18px; }
+.form-err:empty { display: none; }
+
+.card-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+.card-head h3 { margin: 0; font-size: 15.5px; letter-spacing: -0.01em; }
+.card-head .sub { color: var(--text-3); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+
+.filters { display: flex; gap: 8px; margin: 14px 0 4px; flex-wrap: wrap; }
+.filters button { padding: 7px 15px; border-radius: 999px; border: 1px solid var(--border); font-weight: 700; font-size: 13px; color: var(--text-3); background: var(--surface); }
+.filters button:hover { color: var(--brand-600); border-color: var(--brand-600); }
+
+@media (max-width: 900px) {
+    .add-grid { grid-template-columns: 1fr; }
+}

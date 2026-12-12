@@ -1,0 +1,85 @@
+.analytics-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.analytics-page .surface-card {
+    padding: 20px;
+}
+
+.filter-card { padding: 16px 18px; }
+.filter-lab { font-size: 12px; font-weight: 800; color: var(--text-4); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 9px; }
+.filter-lab:not(:first-child) { margin-top: 16px; }
+
+.seg2.an-mode button { padding: 11px 10px; font-size: 15px; }
+
+.period-nav { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.period-nav > button { width: 42px; height: 42px; flex: none; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text-3); display: grid; place-items: center; }
+.period-nav > button:hover:not(:disabled) { color: var(--brand-600); border-color: var(--brand-600); }
+.period-nav > button:disabled { opacity: 0.35; cursor: default; }
+.period-nav .prev svg { transform: rotate(180deg); }
+.period-nav .period-txt { flex: 1; min-width: 0; text-align: center; }
+.period-nav .period-main { font-size: 16.5px; font-weight: 800; letter-spacing: -0.01em; }
+.period-nav .period-sub { color: var(--text-3); font-size: 12.5px; font-weight: 600; margin-top: 1px; }
+
+.dashboard-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.chart-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: stretch; margin-top: 16px; }
+.chart-card { margin-top: 16px; }
+.chart-container { position: relative; height: 220px; }
+
+.stat-card .k { color: var(--text-3); font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.stat-card .k .chip { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; }
+.chip.g { background: var(--income-bg); color: var(--income); }
+.chip.r { background: var(--expense-bg); color: var(--expense); }
+.chip.i { background: var(--brand-50); color: var(--brand-600); }
+.stat-card .v { font-size: 23px; font-weight: 800; letter-spacing: -0.02em; margin-top: 10px; }
+.stat-card .d { font-size: 12px; font-weight: 700; margin-top: 3px; }
+.up { color: var(--income); }
+.down { color: var(--expense); }
+.mut { color: var(--text-3); }
+
+.card-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+.card-head h3 { margin: 0; font-size: 15.5px; letter-spacing: -0.01em; }
+.card-head .sub { color: var(--text-3); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+.card-head .link { margin-left: auto; color: var(--brand-600); font-weight: 800; font-size: 13px; padding: 6px 4px; }
+
+.icon-btn { margin-left: auto; width: 40px; height: 40px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; color: var(--text-3); position: relative; flex: none; }
+
+.donut-wrap { display: flex; align-items: center; gap: 18px; }
+.donut-box { position: relative; width: 132px; height: 132px; flex: none; }
+.donut-centre { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.donut-centre .a { font-weight: 800; font-size: 16px; letter-spacing: -0.02em; }
+.donut-centre .b { font-size: 11px; color: var(--text-3); font-weight: 700; }
+.legend { display: flex; flex-direction: column; gap: 9px; min-width: 0; flex: 1; }
+.legend .li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; width: 100%; text-align: left; padding: 4px 2px; border-radius: 9px; min-height: 32px; }
+.legend .li:hover { background: var(--surface-2); color: var(--brand-600); }
+.legend .sw { width: 10px; height: 10px; border-radius: 3.5px; flex: none; }
+.legend .pc { margin-left: auto; color: var(--text-3); }
+
+.insights { display: flex; flex-direction: column; gap: 18px; }
+.insight { display: flex; gap: 13px; align-items: flex-start; }
+.insight .chip { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.insight .a { font-weight: 800; font-size: 14.5px; }
+.insight .b { color: var(--text-3); font-size: 13px; font-weight: 600; margin-top: 2px; line-height: 1.45; }
+
+.drill-view { display: flex; flex-direction: column; gap: 16px; }
+.drill-stats { margin-top: 16px; }
+.drill-list-card { margin-top: 0; }
+.an-main { display: flex; flex-direction: column; }
+.an-main > .surface-card { margin-top: 16px; }
+.an-main > .surface-card:first-child { margin-top: 0; }
+
+.empty { padding: 26px 0; text-align: center; color: var(--text-3); font-weight: 600; font-size: 14px; }
+.skeleton-chart { height: 380px; }
+.skeleton-table { height: 320px; }
+
+@media (max-width: 1100px) {
+    .chart-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+    .dashboard-cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .dashboard-cards .stat-card:last-child { grid-column: 1 / -1; }
+    .donut-wrap { gap: 14px; }
+}

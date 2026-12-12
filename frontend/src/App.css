@@ -1,0 +1,52 @@
+.app {
+    min-height: 100vh;
+    background: var(--bg);
+}
+
+.app-shell {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+}
+
+.auth-shell {
+    min-height: 100vh;
+    width: 100%;
+}
+
+/* Content sits beside the fixed desktop sidebar (248px) */
+.app-content {
+    flex: 1;
+    min-width: 0;
+    margin-left: var(--sidebar-w);
+    padding: 30px 32px 48px;
+}
+
+.app-content-inner {
+    max-width: 980px;
+    margin: 0 auto;
+}
+
+@media (max-width: 1200px) {
+    .app-content {
+        padding: 26px 24px 40px;
+    }
+}
+
+@media (max-width: 900px) {
+    .app-shell {
+        flex-direction: column;
+    }
+
+    .app-content {
+        margin-left: 0;
+        /* room for the slim topbar + the fixed bottom tab bar */
+        padding: 20px 16px 110px;
+    }
+}
+
+@media (max-width: 640px) {
+    .app-content {
+        padding: 16px 12px 110px;
+    }
+}

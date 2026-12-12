@@ -1,0 +1,158 @@
+.dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.chart-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 16px;
+    align-items: stretch;
+}
+
+.dashboard .surface-card {
+    padding: 20px;
+}
+
+/* Stat cards */
+.stat-card .k { color: var(--text-3); font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.stat-card .k .chip { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; }
+.chip.g { background: var(--income-bg); color: var(--income); }
+.chip.r { background: var(--expense-bg); color: var(--expense); }
+.chip.i { background: var(--brand-50); color: var(--brand-600); }
+.stat-card .v { font-size: 23px; font-weight: 800; letter-spacing: -0.02em; margin-top: 10px; }
+.stat-card .d { font-size: 12px; font-weight: 700; margin-top: 3px; }
+.up { color: var(--income); }
+.down { color: var(--expense); }
+.mut { color: var(--text-3); }
+
+/* Card headers */
+.card-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+.card-head h3 { margin: 0; font-size: 15.5px; letter-spacing: -0.01em; }
+.card-head .sub { color: var(--text-3); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+.card-head .link { margin-left: auto; color: var(--brand-600); font-weight: 800; font-size: 13px; padding: 6px 4px; white-space: nowrap; }
+
+/* Bell / icon button */
+.icon-btn { margin-left: auto; width: 40px; height: 40px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; color: var(--text-3); position: relative; flex: none; }
+.icon-btn .pip { position: absolute; top: 9px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--expense); border: 2px solid var(--surface); }
+
+/* Search + filter pills */
+.search { display: flex; align-items: center; gap: 9px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 0 13px; color: var(--text-4); }
+.search input { border: 0; background: none; outline: none; flex: 1; min-width: 0; height: 42px; font-weight: 600; font-size: 14px; color: var(--text); }
+.search input::placeholder { color: var(--text-4); }
+.filters { display: flex; gap: 8px; margin: 14px 0 4px; flex-wrap: wrap; }
+.filters button { padding: 7px 15px; border-radius: 999px; border: 1px solid var(--border); font-weight: 700; font-size: 13px; color: var(--text-3); background: var(--surface); }
+.filters button[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+
+/* Charts */
+.chart-container { position: relative; height: 220px; }
+.donut-wrap { display: flex; align-items: center; gap: 18px; }
+.donut-box { position: relative; width: 132px; height: 132px; flex: none; }
+.donut-centre { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.donut-centre .a { font-weight: 800; font-size: 16px; letter-spacing: -0.02em; }
+.donut-centre .b { font-size: 11px; color: var(--text-3); font-weight: 700; }
+.legend { display: flex; flex-direction: column; gap: 9px; min-width: 0; flex: 1; }
+.legend .li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; width: 100%; text-align: left; padding: 4px 2px; border-radius: 9px; min-height: 32px; }
+.legend .li:hover { background: var(--surface-2); color: var(--brand-600); }
+.legend .sw { width: 10px; height: 10px; border-radius: 3.5px; flex: none; }
+.legend .pc { margin-left: auto; color: var(--text-3); }
+
+/* Budget edit */
+.budget-edit { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.budget-edit input { width: 110px; height: 36px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); padding: 0 10px; font-weight: 700; font-size: 13.5px; color: var(--text); outline: none; }
+.budget-category-edit { margin: 0 0 8px; }
+.budget-category-trigger { margin-left: 8px; color: var(--brand-600); font: inherit; }
+.budget-category-error { color: var(--expense); font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.btn-sm { padding: 7px 12px; font-size: 0.85rem; }
+
+.empty { padding: 26px 0; text-align: center; color: var(--text-3); font-weight: 600; font-size: 14px; }
+
+.dashboard .txn-actionable .txn-main {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 13px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.dashboard .txn-actionable .txn-main:focus-visible {
+    outline: 2px solid var(--brand-600);
+    outline-offset: 3px;
+    border-radius: 10px;
+}
+
+/* Loading skeletons */
+.skeleton-stat { height: 148px; }
+.skeleton-chart { height: 380px; }
+.skeleton-table { height: 320px; }
+
+@media (max-width: 1100px) {
+    .chart-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+    .dashboard-cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .dashboard-cards .stat-card:last-child { grid-column: 1 / -1; }
+    .donut-wrap { gap: 14px; }
+}
+
+@media (max-width: 640px) {
+    .dashboard .txn-actionable {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+
+    .dashboard .txn-actionable .txn-main {
+        width: 100%;
+        gap: 4px 8px;
+    }
+
+    .dashboard .chart-grid > * {
+        min-width: 0;
+    }
+
+    .dashboard .balance-hero .amt {
+        font-size: clamp(1.5rem, 8vw, 2.125rem);
+    }
+
+    .dashboard .balance-hero .row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 18px;
+    }
+
+    .dashboard .balance-hero .row > div {
+        min-width: 0;
+    }
+
+    .dashboard .balance-hero .row .k {
+        white-space: normal;
+    }
+}
+
+@media (max-width: 360px) {
+    .dashboard .donut-wrap {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .dashboard .donut-box {
+        align-self: center;
+    }
+}

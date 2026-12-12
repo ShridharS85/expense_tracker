@@ -1,0 +1,135 @@
+// npm install -D vite-plugin-qrcode -- > install this for view in phone by qrcode
+
+
+
+
+
+
+<!-- ----------------------------------------------------------------------------- -->
+
+
+NGROK SETUP FOR EXPENSE TRACKER (React + Vite + Spring Boot)
+
+A. NGROK Setup
+sign in on the ngrok website -> copy your authtoken from the dashboard
+Download and install ngrok -> Open the installed ngrok and run
+-- ngrok config add-authtoken YOUR_AUTH_TOKEN
+
+B. Run and Expose
+Run frontend and backend -> check ports -> frontend 5173, backend 8080
+Open a new terminal and run     --      ngrok http 5173
+Copy the public HTTPS URL -> example: https://datebook-spiral-partake.ngrok-free.dev
+
+c. Backend
+Set the ngrok URL -> used by CORS in SecurityConfig     --      FRONTEND_URL=https://YOUR-NGROK-URL.ngrok-free.dev
+
+D. Frontend .env
+Keep the backend URL empty     --      VITE_API_URL=
+Why -> API calls become relative (/api/...) -> go through the ngrok URL to Vite -> Vite's proxy forwards them to 8080
+If it points to http://localhost:8080 -> browser calls localhost directly -> fails through ngrok
+
+E. vite.config.js (must be present)
+allowedHosts  -> lets Vite accept the ngrok hostname -> without it "Blocked request"
+stripOrigin   -> removes the Origin header before the request reaches Spring -> fixes 403 Invalid CORS request
+proxy '/api'  -> forwards to 8080 -> must be object form so configure attaches stripOrigin (plain string -> 403 stays)
+
+Origin Header
+Origin -> a label the browser adds to a request -> says "this request came from this website"
+Example -> Origin: https://datebook-spiral-partake.ngrok-free.dev
+Spring runs on localhost:8080 but sees the ngrok website name -> thinks it is an outside website -> does CORS check -> blocks -> 403
+stripOrigin removes the label -> Spring thinks it is a normal request -> no CORS check -> works
+Sign of this issue -> login fails, normal pages load fine
+
+
+
+
+
+<!-- ------------------------------------------------------------------------ -->
+
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import { qrcode } from 'vite-plugin-qrcode'
+
+const stripOrigin = (proxy) => {
+  proxy.on('proxyReq', (proxyReq) => {
+    proxyReq.removeHeader('origin')
+  })
+}
+
+export default defineConfig({
+  plugins: [react(), qrcode()],
+
+  server: {
+    host: '0.0.0.0',
+    allowedHosts: ['YOUR-NGROK-URL.ngrok-free.dev'],
+
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        configure: stripOrigin,
+      },
+      '/oauth2/authorization': 'http://localhost:8080',
+      '/login/oauth2': 'http://localhost:8080',
+    },
+  },
+})
+
+
+<!-- ------------------------------------------------------------------------ -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- ------------------------------------------------------------------------ -->
+
+
+
+GITHUB ============================================================================
+
+1. Check that backend and frontend have no .git folder inside. 
+-- Test-Path .\backend\.git
+-- Test-Path .\frontend\.git
+2. If you get True, run the delete command under it.
+-- Remove-Item -Recurse -Force .\backend\.git -ErrorAction SilentlyContinue
+-- Remove-Item -Recurse -Force .\frontend\.git -ErrorAction SilentlyContinue
+3. Open .gitignore and make sure it has these lines.
+   - We can define a .gitignore in the root, frontend and backend folders based on our need.
+   - Git considers all of them together, and each one applies only to its own folder and below.
+    target/
+    node_modules/
+    dist/
+    .env
+4. On GitHub, create a new empty repo named expense_tracker. Don't tick README or .gitignore.
+    git init
+    git add .
+    git status
+    git commit -m "Initial commit"
+    git branch -M main
+    git remote add origin https://github.com/ShridharS85/expense_tracker.git
+    git push -u origin main
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
