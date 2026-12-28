@@ -1,0 +1,18 @@
+# Service = fixed name and address to reach frontend pods
+# This service also opens app outside cluster for browser
+apiVersion: v1        # Kubernetes API version for Service
+kind: Service         # Type of resource
+metadata:
+  name: frontend-service        # Service name
+  namespace: expense-tracker    # Create inside expense-tracker namespace
+spec:
+  # NodePort = open one port on node, browser can connect from outside
+  type: NodePort
+  selector:
+    app: frontend     # Send traffic to pods with label app=frontend
+  ports:
+    - port: 80          # Service port inside cluster
+      targetPort: 80    # Pod port, nginx port inside pod
+      # Outside port, browser address: http://localhost:30080
+      # Must match FRONTEND_URL in ConfigMap
+      nodePort: 30080

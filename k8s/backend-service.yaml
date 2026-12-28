@@ -1,0 +1,16 @@
+# Service = fixed name and address to reach pods
+# Pod IP changes on restart, Service name never changes
+# nginx reaches backend using name backend-service
+apiVersion: v1        # Kubernetes API version for Service
+kind: Service         # Type of resource
+metadata:
+  name: backend-service         # Service name, nginx uses this name
+  namespace: expense-tracker    # Create inside expense-tracker namespace
+spec:
+  # ClusterIP = reachable inside cluster only, not from browser
+  type: ClusterIP
+  selector:
+    app: backend      # Send traffic to pods with label app=backend
+  ports:
+    - port: 8080        # Service port, nginx connects to this port
+      targetPort: 8080  # Pod port, traffic goes to this port inside pod

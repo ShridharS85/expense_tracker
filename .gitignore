@@ -13,3 +13,6 @@ frontend/dist/
 # IDE
 .vscode/
 .idea/
+
+# Do not upload Kubernetes credentials to GitHub.
+k8s/secret.yaml

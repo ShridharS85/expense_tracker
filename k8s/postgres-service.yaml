@@ -1,0 +1,16 @@
+# Service = fixed name and address to reach database pod
+# Backend connects using name postgres-service
+apiVersion: v1        # Kubernetes API version for Service
+kind: Service         # Type of resource
+metadata:
+  name: postgres-service        # Service name, backend DB_URL uses this name
+  namespace: expense-tracker    # Create inside expense-tracker namespace
+spec:
+  # clusterIP None = headless service, correct type for StatefulSet
+  # DNS gives pod address directly, no middle IP
+  clusterIP: None
+  selector:
+    app: postgres     # Send traffic to pods with label app=postgres
+  ports:
+    - port: 5432        # Service port, backend connects to this port
+      targetPort: 5432  # Pod port, PostgreSQL port inside pod

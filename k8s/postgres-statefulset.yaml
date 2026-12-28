@@ -1,0 +1,71 @@
+# StatefulSet = like Deployment, but for database type apps
+# Pod gets fixed name and fixed storage, data does not move
+apiVersion: apps/v1   # Kubernetes API version for StatefulSet
+kind: StatefulSet     # Type of resource
+metadata:
+  name: postgres                # StatefulSet name, pod name becomes postgres-0
+  namespace: expense-tracker    # Create inside expense-tracker namespace
+spec:
+  # Governing service name, must match postgres Service name
+  serviceName: postgres-service
+  replicas: 1         # Run 1 database pod only
+  selector:           # How StatefulSet finds its own pods
+    matchLabels:
+      app: postgres   # Pods with label app=postgres belong to this StatefulSet
+  template:           # Pod design, pod is made from this
+    metadata:
+      labels:
+        app: postgres # Label given to database pod
+    spec:             # Pod details: containers, storage
+      containers:     # List of containers inside pod
+        - name: postgres                # Container name
+          image: postgres:17-alpine     # Official PostgreSQL Docker image
+          ports:
+            - containerPort: 5432       # PostgreSQL runs on port 5432
+          env:          # Environment variables given to PostgreSQL
+            # Database name to create, value from ConfigMap
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: expense-config
+                  key: DB_NAME
+            # Database username to create, value from Secret
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: expense-secret
+                  key: DB_USERNAME
+            # Database password, value from Secret
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: expense-secret
+                  key: DB_PASSWORD
+            # Keep data in subfolder inside storage
+            # Avoids first-start failure on fresh PVC
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          # Attach storage folder inside container
+          volumeMounts:
+            - name: postgres-storage    # Volume name, defined below
+              mountPath: /var/lib/postgresql/data   # Folder inside container
+          # Readiness probe = is database ready for connections?
+          # pg_isready is PostgreSQL own health check command
+          readinessProbe:
+            exec:                       # Check by running a command
+              command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+            initialDelaySeconds: 5      # Wait 5 seconds before first check
+            periodSeconds: 5            # Check again every 5 seconds
+          # CPU and memory for this container
+          resources:
+            requests:   # Minimum guaranteed, used for scheduling pod
+              cpu: "250m"       # 0.25 CPU core
+              memory: "256Mi"   # 256 MB RAM
+            limits:     # Maximum allowed, container cannot cross this
+              cpu: "500m"       # 0.5 CPU core
+              memory: "512Mi"   # 512 MB RAM
+      # Storage used by this pod
+      volumes:
+        - name: postgres-storage        # Volume name, used in volumeMounts above
+          persistentVolumeClaim:
+            claimName: postgres-pvc     # Use storage from PVC file

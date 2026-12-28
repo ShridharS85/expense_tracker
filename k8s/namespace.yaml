@@ -1,0 +1,6 @@
+# Namespace = separate room inside Kubernetes for this app
+# All Expense Tracker resources will live in this room
+apiVersion: v1        # Kubernetes API version for Namespace
+kind: Namespace       # Type of resource we are creating
+metadata:             # Basic details of this resource
+  name: expense-tracker   # Name of the namespace

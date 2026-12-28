@@ -1,0 +1,96 @@
+# Deployment = keeps backend pods running, restarts if pod dies
+apiVersion: apps/v1   # Kubernetes API version for Deployment
+kind: Deployment      # Type of resource
+metadata:
+  name: backend-deployment      # Deployment name
+  namespace: expense-tracker    # Create inside expense-tracker namespace
+spec:                 # What we want: how many pods, which image, etc.
+  replicas: 1         # Run 1 copy (pod) of backend
+  selector:           # How Deployment finds its own pods
+    matchLabels:
+      app: backend    # Pods with label app=backend belong to this Deployment
+  template:           # Pod design, every new pod is made from this
+    metadata:
+      labels:
+        app: backend  # Label given to backend pod
+    spec:             # Pod details: containers, ports, env values
+      containers:     # List of containers inside pod
+        - name: backend                 # Container name
+          image: shridhars85/expense-backend:v1.0    # Docker image to run
+          # IfNotPresent = use image already in Minikube, do not download
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080       # Spring Boot runs on port 8080
+          env:          # Environment variables given to Spring Boot
+            # Database address, value taken from ConfigMap
+            - name: DB_URL
+              valueFrom:                # Take value from another resource
+                configMapKeyRef:        # Take from ConfigMap
+                  name: expense-config  # ConfigMap name
+                  key: DB_URL           # Key inside ConfigMap
+            # Database username, value taken from Secret
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:           # Take from Secret
+                  name: expense-secret  # Secret name
+                  key: DB_USERNAME      # Key inside Secret
+            # Database password, value taken from Secret
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: expense-secret
+                  key: DB_PASSWORD
+            # JWT secret key, value taken from Secret
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: expense-secret
+                  key: JWT_SECRET
+            # JWT life time, value taken from ConfigMap
+            - name: JWT_EXPIRATION
+              valueFrom:
+                configMapKeyRef:
+                  name: expense-config
+                  key: JWT_EXPIRATION
+            # Frontend address, value taken from ConfigMap
+            - name: FRONTEND_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: expense-config
+                  key: FRONTEND_URL
+            # Google client id, value taken from ConfigMap
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: expense-config
+                  key: GOOGLE_CLIENT_ID
+            # Google client secret, value taken from Secret
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: expense-secret
+                  key: GOOGLE_CLIENT_SECRET
+          # Readiness probe = is app ready to take traffic?
+          # Kubernetes calls this URL again and again
+          # Traffic is sent only when answer is success
+          readinessProbe:
+            httpGet:                    # Check by calling a URL
+              path: /api/auth/oauth2/status   # Public backend URL
+              port: 8080
+            initialDelaySeconds: 20     # Wait 20 seconds before first check
+            periodSeconds: 5            # Check again every 5 seconds
+          # Liveness probe = is app still alive or hung?
+          # If check fails many times, Kubernetes restarts pod
+          livenessProbe:
+            tcpSocket:                  # Check only port open or not
+              port: 8080
+            initialDelaySeconds: 40     # Wait 40 seconds before first check
+            periodSeconds: 10           # Check again every 10 seconds
+          # CPU and memory for this container
+          resources:
+            requests:   # Minimum guaranteed, used for scheduling pod
+              cpu: "250m"       # 250m = 0.25 CPU core
+              memory: "512Mi"   # 512 MB RAM
+            limits:     # Maximum allowed, container cannot cross this
+              cpu: "500m"       # 0.5 CPU core
+              memory: "1Gi"     # 1 GB RAM

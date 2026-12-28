@@ -1,0 +1,511 @@
+EXPENSE TRACKER - COMPLETE NOTES (Local + ngrok + Docker + Kubernetes)
+=====================================================================
+
+GOOGLE LOGIN RULE (applies everywhere)
+- Google callback address = FRONTEND_URL + /login/oauth2/code/google
+- Same address must be added in Google Console -> Authorized redirect URIs
+- Google Console: https://console.cloud.google.com/apis/credentials
+- Add all addresses once, then never change Console again:
+  -> http://localhost:5173/login/oauth2/code/google        (local + Docker)
+  -> https://YOUR-NGROK-URL.ngrok-free.dev/login/oauth2/code/google   (ngrok)
+  -> http://localhost:30080/login/oauth2/code/google       (Kubernetes)
+- If frontend address changes, callback changes, Console must have that address
+- Error "redirect_uri_mismatch" means callback and Console list do not match
+- Google client id and secret are required, backend will not start if empty
+- Never share client secret, DB password, JWT secret anywhere
+- If secret is shared or committed by mistake, regenerate it immediately
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+LOCAL RUN (VS Code)
+=====================================================================
+# 1. Go to backend folder
+-- cd backend
+
+# 2. Run backend, port 8080
+#    Backend reads backend/.env automatically
+#    Run from backend folder only, else .env will not be found
+-- .\mvnw.cmd spring-boot:run
+#    Linux / WSL terminal use this instead:
+-- ./mvnw spring-boot:run
+
+# 3. Install frontend packages, first time only
+-- cd frontend
+-- npm install
+
+# 4. Start frontend dev server, port 5173
+-- npm run dev
+
+# 5. Open app in browser
+#    http://localhost:5173
+
+# 6. Check env values before Google login
+#    backend/.env  -> FRONTEND_URL=http://localhost:5173
+#    Do not add GOOGLE_REDIRECT_URI line, callback is made from FRONTEND_URL
+#    frontend/.env -> VITE_API_URL=  (keep empty, Vite proxy sends to backend)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+NGROK SETUP (view app on phone / share public link)
+=====================================================================
+# 1. One-time setup: sign in on ngrok website, copy authtoken
+#    Download and install ngrok, then save authtoken
+-- ngrok config add-authtoken YOUR_AUTH_TOKEN
+#    Claim free static domain in ngrok dashboard if available
+#    Static domain means URL never changes, Console entry stays valid
+
+# 2. Run frontend (5173) and backend (8080) locally first
+#    Then open new terminal and expose frontend only
+-- ngrok http 5173
+#    Copy public HTTPS URL, example: https://datebook-spiral-partake.ngrok-free.dev
+#    Backend stays private behind Vite proxy
+
+# 3. Change only one line in backend/.env, then restart backend
+#    FRONTEND_URL=https://YOUR-NGROK-URL.ngrok-free.dev
+#    Used for CORS and Google login redirect
+#    Google callback becomes FRONTEND_URL + /login/oauth2/code/google
+
+# 4. Keep frontend .env empty
+#    VITE_API_URL=
+#    API calls become relative (/api/...), go through ngrok URL to Vite
+#    Vite proxy forwards them to backend 8080
+#    If it points to http://localhost:8080, phone calls its own localhost, fails
+
+# 5. vite.config.js must have allowedHosts, stripOrigin, proxy
+#    allowedHosts -> Vite accepts ngrok hostname, without it "Blocked request"
+#    stripOrigin  -> removes Origin header, fixes 403 Invalid CORS request
+#    proxy        -> forwards /api and Google login paths to backend 8080
+#    /oauth2/callback is React page, so it is not proxied
+
+# 6. View on phone by QR code, install plugin first time only
+-- npm install -D vite-plugin-qrcode
+#    QR code shows in terminal when npm run dev starts, scan with phone
+#    Phone and laptop must be on same Wi-Fi for local QR link
+#    For outside network, use ngrok URL on phone
+
+Origin Header (why stripOrigin is needed)
+   Origin -> label browser adds, says "request came from this website"
+   Example -> Origin: https://datebook-spiral-partake.ngrok-free.dev
+   Spring sees ngrok website name -> thinks outside website -> CORS check -> 403
+   stripOrigin removes the label -> Spring treats as normal request -> works
+   Sign of this issue -> login fails, normal pages load fine
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+vite.config.js (final)
+=====================================================================
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import { qrcode } from 'vite-plugin-qrcode'
+
+// Remove Origin header so backend CORS does not block ngrok requests
+const stripOrigin = (proxy) => {
+  proxy.on('proxyReq', (proxyReq) => {
+    proxyReq.removeHeader('origin')
+  })
+}
+
+export default defineConfig({
+  plugins: [react(), qrcode()],
+
+  server: {
+    // Allow opening dev server from phone / ngrok, not only localhost
+    host: '0.0.0.0',
+    // Allow any ngrok domain, so domain change does not break it
+    allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app'],
+
+    // Local dev proxy: send these paths to backend port 8080
+    // /oauth2/callback is a React page, so it is not proxied
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        configure: stripOrigin,
+      },
+      '/oauth2/authorization': 'http://localhost:8080',
+      '/login/oauth2': 'http://localhost:8080',
+    },
+  },
+})
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+GITHUB
+=====================================================================
+# 1. Check backend and frontend have no .git folder inside
+-- Test-Path .\backend\.git
+-- Test-Path .\frontend\.git
+
+# 2. If result is True, delete that .git folder
+-- Remove-Item -Recurse -Force .\backend\.git -ErrorAction SilentlyContinue
+-- Remove-Item -Recurse -Force .\frontend\.git -ErrorAction SilentlyContinue
+
+# 3. .gitignore must have these lines
+#    Root, frontend, backend can each have own .gitignore
+#    Git reads all of them, each applies to its folder and below
+    .env
+    target/
+    node_modules/
+    dist/
+    *.log
+    .idea/
+    .vscode/
+#    .env must never go to GitHub, commit .env.example with empty values only
+
+# 4. Create new empty repo on GitHub named expense_tracker
+#    Do not tick README or .gitignore
+
+# 5. Initialize git and make first commit
+-- git init
+-- git add .
+-- git status
+-- git commit -m "Initial commit"
+
+# 6. Connect GitHub repo and push
+-- git branch -M main
+-- git remote add origin https://github.com/usernameS85/expense_tracker.git
+-- git push -u origin main
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+DOCKER WITH COMPOSE
+=====================================================================
+1. Folder structure
+    expense_tracker/
+      backend/    -> Dockerfile, .dockerignore
+      frontend/   -> Dockerfile, .dockerignore, nginx.conf
+      k8s/        -> Kubernetes YAML files
+      docker-compose.yml
+      .env
+
+2. backend/Dockerfile -> multi-stage -> build with Maven, run with small JRE image
+   -> .dockerignore: target/, .git, .env
+
+3. frontend/Dockerfile -> multi-stage -> build with Node, serve with nginx
+   -> .dockerignore: node_modules/, dist/, .git, .env
+
+4. frontend/nginx.conf -> serves React, forwards /api and Google login paths to backend
+   -> backend address inside nginx: backend-service:8080
+   -> backend-service is Kubernetes name, compose file gives same name as alias
+   -> so one nginx.conf works in Docker Compose and Kubernetes both
+   -> /oauth2/callback is React page, served by nginx, not sent to backend
+   -> keep VITE_API_URL empty, API calls stay relative (/api/...)
+
+5. .env (root) -> read by docker-compose.yml
+    PUBLIC_URL=http://localhost:5173
+    DB_NAME=expense_tracker
+    DB_USERNAME=postgres
+    DB_PASSWORD=
+    JWT_SECRET=
+    JWT_EXPIRATION=86400000
+    GOOGLE_CLIENT_ID=
+    GOOGLE_CLIENT_SECRET=
+   -> PUBLIC_URL is single public address, change only this line per place
+   -> local Docker: http://localhost:5173
+   -> ngrok: https://YOUR-NGROK-URL.ngrok-free.dev  (run: ngrok http 5173)
+   -> compose makes FRONTEND_URL and GOOGLE_REDIRECT_URI from PUBLIC_URL
+   -> Google client id and secret are required, backend will not start if empty
+   -> .env stays in .gitignore, commit .env.example with empty values
+   -> generate JWT_SECRET: openssl rand -base64 64
+
+6. docker-compose.yml (root) -> all containers in one file
+    postgres -> image postgres:17-alpine -> volume postgres-data -> healthcheck pg_isready
+    backend  -> built from ./backend -> DB host is postgres, not localhost
+             -> starts only after postgres healthy -> port 8080:8080
+             -> network alias backend-service for nginx
+    frontend -> built from ./frontend -> port 5173:80 -> starts after backend
+   -> all values come from root .env, nothing hardcoded in compose file
+   -> containers talk to each other by service name
+
+# 7. Build images, run from root folder
+#    Postgres image is not built, pulled from Docker Hub on first run
+-- docker compose build
+
+# 8. Build only one service, if needed
+-- docker compose build backend
+
+# 9. Fresh build without cache, if old code keeps running
+-- docker compose build --no-cache backend
+
+# 10. Check built images
+-- docker images
+
+# 11. Go to project folder
+-- cd /mnt/d/project/expense_tracker
+
+# 12. Start all containers in background make sure all mentioned ports are free
+-- docker compose up -d
+
+# 13. Check containers are running
+-- docker compose ps
+
+# 14. See backend logs live, Ctrl+C to stop logs only
+-- docker compose logs -f backend
+
+# 15. Open app in browser
+#     http://localhost:5173
+
+# 16. Stop containers, data stays safe
+-- docker compose down
+
+# 17. Stop and delete database volume also, all DB data gone
+-- docker compose down -v
+
+# 18. After code change, rebuild and restart only that service
+-- docker compose up -d --build backend
+
+# 19. Login to Docker Hub
+-- docker login
+
+# 20. Build images with Docker Hub name and version tag Replace username with your Docker Hub username
+-- docker build -t username/expense-backend:v1.0 ./backend
+-- docker build -t username/expense-frontend:v1.0 ./frontend
+
+# 21. Push images to Docker Hub
+-- docker push username/expense-backend:v1.0
+-- docker push username/expense-frontend:v1.0
+
+
+# 22. Image already built locally, tag it instead of building again
+-- docker tag SOURCE_IMAGE username/expense-backend:v1
+
+
+
+23. Common problems
+#     New code means new tag v2, v3, do not reuse same tag
+#     Public repo means anyone can download image, code inside becomes public
+#     Secrets are safe, they come from .env at runtime, not inside image
+    host not found in upstream "backend-service" -> alias missing in compose file
+    ports are not available 8080 -> old container or VS Code backend using port
+                                  -> docker compose down, stop VS Code backend, up again
+    Backend exits at start -> DB not ready or wrong env names -> docker compose logs backend
+    Port 5173 already in use -> Vite dev server still running -> stop it
+    403 Invalid CORS request -> FRONTEND_URL does not match browser URL -> fix .env, up -d
+    redirect_uri_mismatch -> Google Console callback does not match PUBLIC_URL
+    502 from nginx -> backend not running -> docker compose ps
+    Changed .env but nothing changed -> recreate containers -> docker compose up -d
+    Changed code but old version runs -> image not rebuilt -> docker compose up -d --build
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+KUBERNETES WITH MINIKUBE
+=====================================================================
+1. Files, one resource per file, inside k8s folder
+    namespace.yaml              -> namespace expense-tracker
+    configmap.yaml              -> normal settings, FRONTEND_URL=http://localhost:30080
+    secret.yaml                 -> passwords and keys, placeholders only in Git
+    postgres-pvc.yaml           -> 2Gi storage for database
+    postgres-service.yaml       -> headless service, name postgres-service
+    postgres-statefulset.yaml   -> database pod, PGDATA subfolder
+    backend-deployment.yaml     -> Spring Boot pod, image username/expense-backend:v1
+    backend-service.yaml        -> ClusterIP, name backend-service, port 8080
+    frontend-deployment.yaml    -> React + nginx pod, image username/expense-frontend:v1
+    frontend-service.yaml       -> NodePort 30080, browser address localhost:30080
+   -> ports must match: FRONTEND_URL port 30080 = frontend nodePort 30080
+   -> nginx reaches backend by name backend-service:8080
+   -> backend reaches database by name postgres-service:5432
+   -> Google callback made from FRONTEND_URL, no separate variable needed
+   -> add in Google Console: http://localhost:30080/login/oauth2/code/google
+
+# 2. Start Minikube
+-- minikube start
+
+# 3. Check Minikube and node are ready
+-- minikube status
+-- kubectl get nodes
+
+# 1. See available deployments and services, delete if not needed
+-- kubectl get deployments,services
+
+# 2. Delete deployment and service by name, if present
+#    Never delete service/kubernetes, it is cluster's own service
+-- kubectl delete deployment news-app-deployment
+-- kubectl delete service news-app-service
+
+# 4. Image in Docker Hub = no loading, Minikube downloads automatically
+#    Image only in local Docker = load into Minikube with minikube image load
+-- minikube image load expense-backend:v1
+-- minikube image load expense-frontend:v1
+
+# 5. See images inside Minikube
+-- minikube image ls
+
+# 6. Delete Expense Tracker images from Minikube
+-- minikube image rm username/expense-backend:v1
+-- minikube image rm username/expense-frontend:v1
+
+# 5. Fill real values before apply
+#    configmap.yaml: real GOOGLE_CLIENT_ID
+#    secret.yaml: new DB password, JWT secret, Google client secret
+
+# 6. Namespace first, everything else goes inside it go to inside k8s folder to apply below all
+-- kubectl apply -f namespace.yaml
+
+# 7. Config and secrets, pods read values from these
+-- kubectl apply -f configmap.yaml
+-- kubectl apply -f secret.yaml
+
+# 8. Database storage, service, then database pod
+-- kubectl apply -f postgres-pvc.yaml
+-- kubectl apply -f postgres-service.yaml
+-- kubectl apply -f postgres-statefulset.yaml
+
+# 9. Wait until database pod is ready
+-- kubectl wait --for=condition=ready pod -l app=postgres -n expense-tracker --timeout=120s
+
+# 10. Backend pod and its service
+-- kubectl apply -f backend-deployment.yaml
+-- kubectl apply -f backend-service.yaml
+
+# 11. Frontend pod and its service
+-- kubectl apply -f frontend-deployment.yaml
+-- kubectl apply -f frontend-service.yaml
+
+# 12. Watch all pods until Running and 1/1 ready, Ctrl+C to stop
+-- kubectl get pods -n expense-tracker -w
+
+# 13. Check services and storage, PVC should show Bound
+-- kubectl get svc,pvc -n expense-tracker
+
+# 14. See everything in namespace
+-- kubectl get all -n expense-tracker
+
+# 15. Open the app, keep this terminal open
+-- kubectl port-forward svc/frontend-service 30080:80 -n expense-tracker
+#     Browser: http://localhost:30080
+#     Address must match FRONTEND_URL, else Google login fails
+
+# 16. If pod is not Running, see problem reason
+-- kubectl describe pod -n expense-tracker -l app=backend
+-- kubectl describe pod -n expense-tracker -l app=frontend
+-- kubectl describe pod -n expense-tracker -l app=postgres
+
+# 17. See app logs
+-- kubectl logs -n expense-tracker deploy/backend-deployment
+-- kubectl logs -n expense-tracker deploy/frontend-deployment
+-- kubectl logs -n expense-tracker statefulset/postgres
+
+# 18. After ConfigMap or Secret change, restart backend
+-- kubectl rollout restart deployment/backend-deployment -n expense-tracker
+
+# 19. Delete everything, including database data
+-- kubectl delete namespace expense-tracker
+
+
+
+
+view on dashboard 
+dashboard shows default namespace, your app is in expense-tracker namespace.
+# 1. First confirm resources actually exist
+-- kubectl get all -n expense-tracker
+
+# 2. Enable dashboard addon if not enabled
+-- minikube addons enable dashboard
+
+# 3. Check dashboard pod is Running
+-- kubectl get pods -n kubernetes-dashboard
+
+# 4. Open dashboard, keep this terminal open
+-- minikube dashboard
+#    If browser does not open automatically,
+#    copy the URL printed in terminal and open manually
+
+
+
+Memory + CPU in terminal (Minikube)
+
+bash
+# 1. Enable metrics addon, one time only
+-- minikube addons enable metrics-server
+
+# 2. Wait 1 minute, then see memory and CPU of all pods
+-- kubectl top pods -n expense-tracker
+
+# 3. See total Minikube node usage
+-- kubectl top nodes
+2. Visual graphs in browser (Minikube dashboard)
+
+bash
+# 1. Enable dashboard addon again
+-- minikube addons enable dashboard
+
+# 2. Open dashboard, keep terminal open
+-- minikube dashboard
+
+# 3. In dashboard, select namespace expense-tracker
+#    CPU and memory graphs show for each pod

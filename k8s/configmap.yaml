@@ -1,0 +1,23 @@
+# ConfigMap = store normal settings, not secret values
+# Backend and PostgreSQL read values from here
+apiVersion: v1        # Kubernetes API version for ConfigMap
+kind: ConfigMap       # Type of resource
+metadata:
+  name: expense-config          # Name, other files use this name to read values
+  namespace: expense-tracker    # Create inside expense-tracker namespace
+data:                 # All setting values are written below
+  # PostgreSQL database name
+  DB_NAME: "expense_tracker"
+  # Backend database address
+  # postgres-service = PostgreSQL Service name inside cluster
+  # 5432 = PostgreSQL port
+  DB_URL: "jdbc:postgresql://postgres-service:5432/expense_tracker"
+  # App address user opens in browser
+  # Used for CORS and Google login redirect
+  # Google callback is made from this automatically
+  FRONTEND_URL: "http://localhost:30080"
+  # JWT token life time, 86400000 ms = 24 hours
+  JWT_EXPIRATION: "86400000"
+  # Google login client id, copy from Google Console
+  # Client id is not secret, so it is kept in ConfigMap
+  GOOGLE_CLIENT_ID: "689976717135-nfjlpb4k0cgei48tnlmq8prat5mqo2hc.apps.googleusercontent.com"

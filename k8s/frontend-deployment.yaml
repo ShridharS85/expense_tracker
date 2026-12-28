@@ -1,0 +1,46 @@
+# Deployment = keeps frontend pods running, restarts if pod dies
+apiVersion: apps/v1   # Kubernetes API version for Deployment
+kind: Deployment      # Type of resource
+metadata:
+  name: frontend-deployment     # Deployment name
+  namespace: expense-tracker    # Create inside expense-tracker namespace
+spec:                 # What we want: how many pods, which image, etc.
+  replicas: 1         # Run 1 copy (pod) of frontend
+  selector:           # How Deployment finds its own pods
+    matchLabels:
+      app: frontend   # Pods with label app=frontend belong to this Deployment
+  template:           # Pod design, every new pod is made from this
+    metadata:
+      labels:
+        app: frontend # Label given to frontend pod
+    spec:             # Pod details: containers, ports
+      containers:     # List of containers inside pod
+        - name: frontend                # Container name
+          image: shridhars85/expense-frontend:v1.0    # Docker image to run, React + nginx
+          # IfNotPresent = use image already in Minikube, do not download
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80         # nginx runs on port 80
+          # Readiness probe = is nginx ready to take traffic?
+          readinessProbe:
+            httpGet:                    # Check by calling a URL
+              path: /                   # Home page
+              port: 80
+            initialDelaySeconds: 5      # Wait 5 seconds before first check
+            periodSeconds: 5            # Check again every 5 seconds
+          # Liveness probe = is nginx still alive or hung?
+          # If check fails many times, Kubernetes restarts pod
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10     # Wait 10 seconds before first check
+            periodSeconds: 10           # Check again every 10 seconds
+          # CPU and memory for this container
+          resources:
+            requests:   # Minimum guaranteed, used for scheduling pod
+              cpu: "100m"       # 0.1 CPU core
+              memory: "128Mi"   # 128 MB RAM
+            limits:     # Maximum allowed, container cannot cross this
+              cpu: "250m"       # 0.25 CPU core
+              memory: "256Mi"   # 256 MB RAM

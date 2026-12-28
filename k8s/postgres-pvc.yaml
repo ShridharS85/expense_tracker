@@ -1,0 +1,14 @@
+# PVC = request for storage space for database
+# Data stays safe even if database pod restarts or deletes
+apiVersion: v1        # Kubernetes API version for PVC
+kind: PersistentVolumeClaim   # Type of resource
+metadata:
+  name: postgres-pvc            # Storage name, StatefulSet uses this name
+  namespace: expense-tracker    # Create inside expense-tracker namespace
+spec:
+  accessModes:
+    # ReadWriteOnce = only one pod can use this storage at a time
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi    # Ask for 2 GB storage space

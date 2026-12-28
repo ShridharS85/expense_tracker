@@ -1,9 +1,9 @@
-Custom category not working - after creating category for user when log out and log in custom getting missed and moving to food section
-add hover on each expense and income in dashboard
-in dashboard monnthly report shouldcome come up and recent trasaction should be below
-make expense red colur 
-when we add future date expense it should be showed in grpah in future date only not in previous and all expnse dates should be matched in analytics update this
-
-in where it went section include dropdown for year and month 
-in dashboard remove that spending this week its already present in analytics
- in dashboard avoid duplicate expense income savings showing it should be moneth and year now there is duplicate not showing both 
+Custom categories are not working correctly. After a user creates a custom category, it is lost after logout and login and is moved to the Food section.
+Add a hover effect or tooltip to each income and expense item in the dashboard.
+In the dashboard, move the monthly report to the top and place Recent Transactions below it.
+Make expense amounts appear in red.
+When a future-dated expense is added, it should appear on the future date in the graph, not in the previous period. All expense dates should be matched correctly in Analytics.
+In the “Where It Went” section, add separate year and month dropdowns.
+Remove “Spending This Week” from the dashboard because it is already available in Analytics.
+Avoid duplicate expense, income, and savings displays on the dashboard. Use month and year selectors instead of showing duplicate values.
+Users should be able to update and delete existing categories. Each category should belong to a particular user, and some default categories should be available when the account is created.
