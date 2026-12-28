@@ -1,11 +1,11 @@
 import { useRef, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, Pencil, Trash2 } from 'lucide-react';
 import { formatCurrency, todayISO } from '../utils/formatDate';
 import { useAuth } from '../context/AuthContext';
 import {
     getExpenseCategories, getIncomeCategories, validateCustomCategory, cacheCustomCategory,
-    CategoryIcon, CUSTOM_COLORS, ICON_NAMES, PAYMENT_METHODS,
+    removeCachedCustomCategory, CategoryIcon, CUSTOM_COLORS, ICON_NAMES, PAYMENT_METHODS,
 } from '../utils/categories';
 import { TransactionRow } from '../components/TransactionList';
 import api from '../api/api';
@@ -38,6 +38,7 @@ function AddTransaction() {
     const [newIcon, setNewIcon] = useState('tag');
     const [createError, setCreateError] = useState('');
     const [creatingCategory, setCreatingCategory] = useState(false);
+    const [editingCategory, setEditingCategory] = useState(null);
 
     const categories = useMemo(
         () => (type === 'income' ? getIncomeCategories() : getExpenseCategories()),
@@ -78,6 +79,33 @@ function AddTransaction() {
             soft: color.soft,
             icon: newIcon,
         };
+        if (editingCategory) {
+            setCreatingCategory(true);
+            setCreateError('');
+            const cleanName = newName.trim().replace(/\s+/g, ' ');
+            if (!cleanName) {
+                setCreatingCategory(false);
+                setCreateError('Give the category a name.');
+                return;
+            }
+            try {
+                const response = await api.put(`/api/custom-categories/${editingCategory.id}`, {
+                    ...categoryData,
+                    name: cleanName,
+                });
+                cacheCustomCategory(response.data);
+                setCategory(response.data.name);
+                setEditingCategory(null);
+                setNewName('');
+                setCreateOpen(false);
+                setCustomTick((v) => v + 1);
+            } catch (err) {
+                setCreateError(err.response?.data?.error || err.response?.data?.message || 'Could not update this category.');
+            } finally {
+                setCreatingCategory(false);
+            }
+            return;
+        }
         const validation = validateCustomCategory(categoryData);
         if (!validation.ok) {
             setCreateError(validation.error);
@@ -102,6 +130,37 @@ function AddTransaction() {
                 || err.response?.data?.message
                 || 'Could not save this category. Please try again.'
             );
+        } finally {
+            setCreatingCategory(false);
+        }
+    };
+
+    const startEditingCategory = (categoryDefinition) => {
+        setEditingCategory(categoryDefinition);
+        setNewName(categoryDefinition.name);
+        const colorIndex = CUSTOM_COLORS.findIndex((c) => c.color === categoryDefinition.color);
+        setNewColorIdx(colorIndex >= 0 ? colorIndex : 0);
+        setNewIcon(categoryDefinition.icon || 'tag');
+        setCreateError('');
+        setCreateOpen(true);
+    };
+
+    const handleDeleteCategory = async (categoryDefinition) => {
+        if (creatingCategory) return;
+        if (!window.confirm(`Delete the "${categoryDefinition.name}" category?`)) return;
+        setCreatingCategory(true);
+        setCreateError('');
+        try {
+            await api.delete(`/api/custom-categories/${categoryDefinition.id}`);
+            removeCachedCustomCategory(categoryDefinition.id);
+            if (category === categoryDefinition.name) {
+                setCategory(type === 'income' ? 'SALARY' : 'FOOD');
+            }
+            setEditingCategory(null);
+            setCreateOpen(false);
+            setCustomTick((v) => v + 1);
+        } catch (err) {
+            setCreateError(err.response?.data?.error || err.response?.data?.message || 'Could not delete this category.');
         } finally {
             setCreatingCategory(false);
         }
@@ -169,14 +228,31 @@ function AddTransaction() {
                         {categorySyncError && <div className="filter-err" role="alert">{categorySyncError}</div>}
                         <div className="cat-grid">
                             {categories.map((c) => (
-                                <button key={c.key} data-cat={c.key} aria-pressed={category === c.key} onClick={() => setCategory(c.key)}>
-                                    <span className="tic" style={{ background: c.soft, color: c.color }}>
-                                        <CategoryIcon icon={c.icon} size={20} />
-                                    </span>
-                                    <span className="cat-name">{c.label === 'Entertainment' ? 'Fun' : c.label}</span>
-                                </button>
+                                c.custom ? (
+                                    <div className="custom-cat-option" key={c.key}>
+                                        <button className="custom-cat-select" data-cat={c.key} aria-pressed={category === c.key} onClick={() => setCategory(c.key)}>
+                                            <span className="tic" style={{ background: c.soft, color: c.color }}>
+                                                <CategoryIcon icon={c.icon} size={20} />
+                                            </span>
+                                            <span className="cat-name">{c.label}</span>
+                                        </button>
+                                        <button type="button" className="category-action" aria-label={`Edit ${c.label}`} title={`Edit ${c.label}`} onClick={() => startEditingCategory(c)}>
+                                            <Pencil size={13} />
+                                        </button>
+                                        <button type="button" className="category-action delete" aria-label={`Delete ${c.label}`} title={`Delete ${c.label}`} onClick={() => handleDeleteCategory(c)}>
+                                            <Trash2 size={13} />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <button key={c.key} data-cat={c.key} aria-pressed={category === c.key} onClick={() => setCategory(c.key)}>
+                                        <span className="tic" style={{ background: c.soft, color: c.color }}>
+                                            <CategoryIcon icon={c.icon} size={20} />
+                                        </span>
+                                        <span className="cat-name">{c.label === 'Entertainment' ? 'Fun' : c.label}</span>
+                                    </button>
+                                )
                             ))}
-                            <button className="new-cat" aria-expanded={createOpen} onClick={() => setCreateOpen((v) => !v)}>
+                            <button className="new-cat" aria-expanded={createOpen} onClick={() => { setEditingCategory(null); setNewName(''); setCreateOpen((v) => !v); }}>
                                 <span className="tic"><Plus size={20} /></span>
                                 <span className="cat-name">New</span>
                             </button>
@@ -184,8 +260,8 @@ function AddTransaction() {
 
                         {createOpen && (
                             <div className="create-panel">
-                                <h4>{type === 'income' ? 'Create income category' : 'Create expense category'}</h4>
-                                <p>It will be added to the grid above and selected for this transaction.</p>
+                                <h4>{editingCategory ? 'Edit category' : type === 'income' ? 'Create income category' : 'Create expense category'}</h4>
+                                <p>{editingCategory ? 'Update the name, colour and icon.' : 'It will be added to the grid above and selected for this transaction.'}</p>
                                 <input
                                     type="text" maxLength={24}
                                     placeholder={type === 'income' ? 'Category name, e.g. Bonus' : 'Category name, e.g. Pets'}
@@ -210,9 +286,9 @@ function AddTransaction() {
                                 </div>
                                 <div className="filter-err" role="alert">{createError}</div>
                                 <div className="create-actions">
-                                    <button className="ghost" disabled={creatingCategory} onClick={() => { setCreateOpen(false); setNewName(''); setCreateError(''); }}>Cancel</button>
+                                    <button className="ghost" disabled={creatingCategory} onClick={() => { setCreateOpen(false); setEditingCategory(null); setNewName(''); setCreateError(''); }}>Cancel</button>
                                     <button className="primary" disabled={creatingCategory} onClick={handleCreateCategory}>
-                                        {creatingCategory ? 'Saving…' : 'Create category'}
+                                        {creatingCategory ? 'Saving…' : editingCategory ? 'Update category' : 'Create category'}
                                     </button>
                                 </div>
                             </div>

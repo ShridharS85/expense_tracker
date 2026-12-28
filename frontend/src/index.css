@@ -1214,6 +1214,7 @@ img {
 
 /* Transaction rows */
 .txn { display: flex; align-items: center; gap: 13px; padding: 11px 2px; border-bottom: 1px solid var(--border); }
+.txn:hover { background: var(--surface-2); border-radius: 10px; }
 .txn:last-child { border-bottom: 0; }
 .txn .tic { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none; }
 .txn .tt { min-width: 0; flex: 1; }

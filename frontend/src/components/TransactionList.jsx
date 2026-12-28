@@ -23,7 +23,8 @@ export function TransactionRow({ txn, showDate = false, onTransactionClick }) {
                 <div className="a">{txn.description}</div>
                 <div className="b">{sub}</div>
             </div>
-            <span className="amt" style={{ color: isIncome ? 'var(--income)' : 'var(--text)' }}>
+            <span className="amt" style={{ color: isIncome ? 'var(--income)' : 'var(--expense)' }}
+                title={isIncome ? 'Income' : 'Expense'}>
                 {formattedAmount}
             </span>
         </>

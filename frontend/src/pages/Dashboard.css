@@ -17,6 +17,44 @@
     align-items: stretch;
 }
 
+.dashboard-category-grid {
+    grid-template-columns: 1fr;
+}
+
+.dashboard-period {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.dashboard-period > div,
+.where-period {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dashboard-period span {
+    color: var(--text-3);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.dashboard-period select,
+.where-period select {
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    padding: 0 10px;
+    font-weight: 700;
+}
+
+.where-period { margin-left: auto; }
+
+.dashboard-recent-card { width: 100%; }
+
 .dashboard .surface-card {
     padding: 20px;
 }

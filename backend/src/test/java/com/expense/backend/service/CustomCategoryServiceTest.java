@@ -38,7 +38,7 @@ class CustomCategoryServiceTest {
         user.setId(42L);
         CustomCategoryRequest request = request("  Pets   Care ", "expense");
         when(repository.findByUserIdAndNormalizedName(42L, "pets care")).thenReturn(Optional.empty());
-        when(repository.save(any(CustomCategory.class))).thenAnswer(invocation -> {
+        when(repository.saveAndFlush(any(CustomCategory.class))).thenAnswer(invocation -> {
             CustomCategory category = invocation.<CustomCategory>getArgument(0);
             category.setId(9L);
             return category;
@@ -47,7 +47,7 @@ class CustomCategoryServiceTest {
         CustomCategoryResponse result = service.createOrGet(request, user);
 
         ArgumentCaptor<CustomCategory> captor = ArgumentCaptor.forClass(CustomCategory.class);
-        verify(repository).save(captor.capture());
+        verify(repository).saveAndFlush(captor.capture());
         assertEquals("Pets Care", captor.getValue().getName());
         assertEquals("pets care", captor.getValue().getNormalizedName());
         assertEquals(user, captor.getValue().getUser());
@@ -69,7 +69,7 @@ class CustomCategoryServiceTest {
 
         assertEquals(9L, result.getId());
         assertEquals("Pets", result.getName());
-        verify(repository, never()).save(any(CustomCategory.class));
+        verify(repository, never()).saveAndFlush(any(CustomCategory.class));
     }
 
     @Test
@@ -82,7 +82,7 @@ class CustomCategoryServiceTest {
         existing.setType("expense");
         when(repository.findByUserIdAndNormalizedName(42L, "pets"))
                 .thenReturn(Optional.empty(), Optional.of(existing));
-        when(repository.save(any(CustomCategory.class)))
+        when(repository.saveAndFlush(any(CustomCategory.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate category"));
 
         CustomCategoryResponse result = service.createOrGet(request("Pets", "expense"), user);
@@ -98,6 +98,52 @@ class CustomCategoryServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.createOrGet(request(" Food ", "expense"), user));
         verify(repository, never()).findByUserIdAndNormalizedName(eq(42L), eq("food"));
+    }
+
+    @Test
+    void updatesOnlyTheAuthenticatedUsersCategory() {
+        User user = new User();
+        user.setId(42L);
+        CustomCategory existing = new CustomCategory();
+        existing.setId(9L);
+        existing.setName("Pets");
+        existing.setNormalizedName("pets");
+        existing.setType("expense");
+        existing.setUser(user);
+        when(repository.findByIdAndUserId(9L, 42L)).thenReturn(Optional.of(existing));
+        when(repository.findByUserIdAndNormalizedName(42L, "animals")).thenReturn(Optional.empty());
+        when(repository.saveAndFlush(any(CustomCategory.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CustomCategoryResponse result = service.update(9L, request("Animals", "expense"), user);
+
+        assertEquals("Animals", result.getName());
+        assertEquals("animals", existing.getNormalizedName());
+        verify(repository).saveAndFlush(existing);
+    }
+
+    @Test
+    void rejectsUpdateOrDeleteOwnedByAnotherUser() {
+        User user = new User();
+        user.setId(42L);
+        when(repository.findByIdAndUserId(9L, 42L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.update(9L, request("Animals", "expense"), user));
+        assertThrows(IllegalArgumentException.class, () -> service.delete(9L, user));
+    }
+
+    @Test
+    void deletesTheAuthenticatedUsersCategory() {
+        User user = new User();
+        user.setId(42L);
+        CustomCategory existing = new CustomCategory();
+        existing.setId(9L);
+        existing.setUser(user);
+        when(repository.findByIdAndUserId(9L, 42L)).thenReturn(Optional.of(existing));
+
+        service.delete(9L, user);
+
+        verify(repository).delete(existing);
     }
 
     private CustomCategoryRequest request(String name, String type) {

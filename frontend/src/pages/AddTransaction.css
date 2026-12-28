@@ -31,6 +31,35 @@
 .filters button { padding: 7px 15px; border-radius: 999px; border: 1px solid var(--border); font-weight: 700; font-size: 13px; color: var(--text-3); background: var(--surface); }
 .filters button:hover { color: var(--brand-600); border-color: var(--brand-600); }
 
+.custom-cat-option {
+    position: relative;
+    min-width: 0;
+}
+
+.custom-cat-option .custom-cat-select {
+    width: 100%;
+}
+
+.custom-cat-option .category-action {
+    position: absolute;
+    top: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-3);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.custom-cat-option .category-action[aria-label^="Edit"] { right: 30px; }
+.custom-cat-option .category-action.delete { right: 4px; color: var(--expense); }
+.custom-cat-option:hover .category-action,
+.custom-cat-option:focus-within .category-action { opacity: 1; }
+
 @media (max-width: 900px) {
     .add-grid { grid-template-columns: 1fr; }
 }

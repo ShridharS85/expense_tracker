@@ -30,7 +30,6 @@ const daysInRange = (from, to) => Math.round((parseLocalDate(to) - parseLocalDat
 const rangeLabel = (from, to) => `${formatDateShort(from)} – ${formatDate(to)}`;
 
 function periodFor(mode, anchorISO) {
-    const today = todayISO();
     const a = parseLocalDate(anchorISO);
     let from; let to;
     if (mode === 'week') {
@@ -43,9 +42,7 @@ function periodFor(mode, anchorISO) {
         from = new Date(a.getFullYear(), 0, 1);
         to = new Date(a.getFullYear(), 11, 31);
     }
-    let toISO = toLocalISODate(to);
-    if (toISO > today) toISO = today;
-    return [toLocalISODate(from), toISO];
+    return [toLocalISODate(from), toLocalISODate(to)];
 }
 
 function Analytics() {
@@ -58,7 +55,12 @@ function Analytics() {
     const [mode, setMode] = useState('month');
     const [from, setFrom] = useState(() => periodFor('month', todayISO())[0]);
     const [to, setTo] = useState(() => periodFor('month', todayISO())[1]);
-    const [category, setCategory] = useState('All');
+    const [category, setCategory] = useState(() => {
+        const cat = searchParams.get('category');
+        if (!cat) return 'All';
+        const meta = categoryMeta(cat);
+        return meta.key === 'OTHER' && cat !== 'OTHER' ? cat : meta.label;
+    });
     const [drillCat, setDrillCat] = useState(null);
     const [selectedDay, setSelectedDay] = useState(null);
     const [sliderValue, setSliderValue] = useState(0);
@@ -68,15 +70,6 @@ function Analytics() {
     const chartKeyRef = useRef('');
 
     const today = todayISO();
-
-    useEffect(() => {
-        const cat = searchParams.get('category');
-        if (cat) {
-            const meta = categoryMeta(cat);
-            setCategory(meta.key === 'OTHER' && cat !== 'OTHER' ? cat : meta.label);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     useEffect(() => {
         api.get('/api/expenses')
@@ -90,7 +83,7 @@ function Analytics() {
     const cats = useMemo(() => getExpenseCategories(), [expenses]);
 
     const rangeValid = from && to && from <= to;
-    const statsTo = rangeValid && to > today ? today : to;
+    const statsTo = rangeValid ? to : '';
 
     const allExpenses = useMemo(
         () => (rangeValid ? expenses.filter((t) => t.date >= from && t.date <= statsTo) : []),
@@ -148,7 +141,6 @@ function Analytics() {
     useEffect(() => {
         if (chartKey !== chartKeyRef.current) {
             chartKeyRef.current = chartKey;
-            // eslint-disable-next-line react-hooks/set-state-in-effect
             setSelectedDay(null);
         }
     }, [chartKey]);
@@ -223,7 +215,7 @@ function Analytics() {
         if (!rangeValid) return;
         if (mode === 'week') {
             const anchor = addDays(to, dir * 7);
-            const [f, t] = periodFor('week', anchor > today ? today : anchor);
+            const [f, t] = periodFor('week', anchor);
             setRange(f, t, 'week');
         } else if (mode === 'month' || mode === 'year') {
             const d = parseLocalDate(from);
@@ -339,7 +331,7 @@ function Analytics() {
                         <div className="period-main">{periodMain}</div>
                         <div className="period-sub">{periodSub}</div>
                     </div>
-                    <button onClick={() => shiftPeriod(1)} aria-label="Next period" disabled={!to || to >= today}><ChevronRight size={20} /></button>
+                    <button onClick={() => shiftPeriod(1)} aria-label="Next period"><ChevronRight size={20} /></button>
                 </div>
                 <p className="filter-lab">Date range</p>
                 <div className="date-row">

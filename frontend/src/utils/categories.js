@@ -135,9 +135,9 @@ export function cacheCustomCategory(category) {
     if (!key) throw new Error('Sign in before saving a custom category.');
 
     const list = getCustomCategories();
-    const existingIndex = list.findIndex(
-        (item) => item.name.toLowerCase() === category.name.toLowerCase()
-    );
+    const existingIndex = category.id
+        ? list.findIndex((item) => String(item.id) === String(category.id))
+        : list.findIndex((item) => item.name.toLowerCase() === category.name.toLowerCase());
     if (existingIndex < 0) {
         list.push(category);
     } else {
@@ -147,10 +147,18 @@ export function cacheCustomCategory(category) {
     notifyCategoriesChanged();
 }
 
+export function removeCachedCustomCategory(categoryId) {
+    const key = getActiveStorageKey();
+    if (!key) throw new Error('Sign in before removing a custom category.');
+    const list = getCustomCategories().filter((item) => String(item.id) !== String(categoryId));
+    localStorage.setItem(key, JSON.stringify(list));
+    notifyCategoriesChanged();
+}
+
 function toCustomDef(c) {
     return {
-        key: c.name, label: c.name, color: c.color, soft: c.soft,
-        icon: c.icon || 'tag', custom: true, type: c.type,
+        key: c.name, name: c.name, label: c.name, color: c.color, soft: c.soft,
+        icon: c.icon || 'tag', custom: true, type: c.type, id: c.id,
     };
 }
 

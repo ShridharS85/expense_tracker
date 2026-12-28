@@ -123,6 +123,47 @@ public class CustomCategoryService {
         }
     }
 
+    @Transactional
+    public CustomCategoryResponse update(Long id, CustomCategoryRequest request, User user) {
+        CustomCategory category = repository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Category not found."));
+
+        if (request == null || request.getName() == null || request.getName().isBlank()) {
+            throw new IllegalArgumentException("Category name cannot be empty.");
+        }
+        if (request.getType() == null || request.getType().isBlank()) {
+            throw new IllegalArgumentException("Category type is required.");
+        }
+
+        String name = request.getName().trim().replaceAll("\\s+", " ");
+        String normalizedName = name.toLowerCase(Locale.ROOT);
+        String type = request.getType().trim().toLowerCase(Locale.ROOT);
+
+        if (BUILT_IN_NAMES.contains(normalizedName)) {
+            throw new IllegalArgumentException("That name is already used by a built-in category.");
+        }
+
+        var duplicate = repository.findByUserIdAndNormalizedName(user.getId(), normalizedName);
+        if (duplicate.isPresent() && !duplicate.get().getId().equals(id)) {
+            throw new IllegalArgumentException("A category with this name already exists.");
+        }
+
+        category.setName(name);
+        category.setNormalizedName(normalizedName);
+        category.setType(type);
+        category.setColor(request.getColor());
+        category.setSoft(request.getSoft());
+        category.setIcon(request.getIcon());
+        return toResponse(repository.saveAndFlush(category));
+    }
+
+    @Transactional
+    public void delete(Long id, User user) {
+        CustomCategory category = repository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Category not found."));
+        repository.delete(category);
+    }
+
     private CustomCategoryResponse toResponse(CustomCategory category) {
         return new CustomCategoryResponse(
                 category.getId(),

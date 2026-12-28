@@ -33,4 +33,20 @@ public class CustomCategoryController {
             @AuthenticationPrincipal User user) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createOrGet(request, user));
     }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<CustomCategoryResponse> update(
+            @PathVariable Long id,
+            @Valid @RequestBody CustomCategoryRequest request,
+            @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(service.update(id, request, user));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @PathVariable Long id,
+            @AuthenticationPrincipal User user) {
+        service.delete(id, user);
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -10,4 +10,6 @@ public interface CustomCategoryRepository extends JpaRepository<CustomCategory, 
     List<CustomCategory> findAllByUserIdOrderByTypeAscNameAsc(Long userId);
 
     Optional<CustomCategory> findByUserIdAndNormalizedName(Long userId, String normalizedName);
+
+    Optional<CustomCategory> findByIdAndUserId(Long id, Long userId);
 }

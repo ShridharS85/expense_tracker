@@ -1,33 +1,33 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bar, Doughnut } from 'react-chartjs-2';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Doughnut } from 'react-chartjs-2';
 import {
-    Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale,
-    LinearScale, BarElement,
+    Chart as ChartJS, ArcElement, Tooltip, Legend,
 } from 'chart.js';
 import {
-    TrendingUp, TrendingDown, Target, Eye, EyeOff, Bell, Search, CheckCircle2,
+    TrendingUp, TrendingDown, Target, Eye, EyeOff, Search, CheckCircle2,
 } from 'lucide-react';
-import { formatCurrency, formatDateShort, parseLocalDate, toLocalISODate } from '../utils/formatDate';
+import { formatCurrency, toLocalISODate } from '../utils/formatDate';
 import { useTheme, cssVar } from '../utils/theme';
-import { categoryMeta, getCustomCategories } from '../utils/categories';
-import {
-    DEFAULT_CUSTOM_CATEGORY_BUDGET, getBudgets, setBudgetTotal, setCategoryBudget,
-} from '../utils/budgets';
+import { categoryMeta } from '../utils/categories';
 import { useAuth } from '../context/AuthContext';
 import TransactionList from '../components/TransactionList';
 import EmptyState from '../components/EmptyState';
 import api from '../api/api';
 import './Dashboard.css';
 
-ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement);
+ChartJS.register(ArcElement, Tooltip, Legend);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-function monthRange(offset = 0) {
-    const now = new Date();
-    const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-    const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
+function monthRangeFor(year, monthIndex) {
+    if (monthIndex === 'all') {
+        const first = new Date(year, 0, 1);
+        const last = new Date(year, 11, 31);
+        return { from: toLocalISODate(first), to: toLocalISODate(last), label: `Entire year ${year}` };
+    }
+    const first = new Date(year, monthIndex, 1);
+    const last = new Date(year, monthIndex + 1, 0);
     return { from: toLocalISODate(first), to: toLocalISODate(last), label: `${MONTHS[first.getMonth()]} ${first.getFullYear()}` };
 }
 
@@ -44,13 +44,10 @@ function Dashboard() {
     const [balanceHidden, setBalanceHidden] = useState(false);
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState('all');
-    const [budgets, setBudgetsState] = useState(getBudgets());
-    const [editingBudget, setEditingBudget] = useState(false);
-    const [budgetInput, setBudgetInput] = useState('');
-    const [editingCategoryBudget, setEditingCategoryBudget] = useState('');
-    const [categoryBudgetInput, setCategoryBudgetInput] = useState('');
-    const [categoryBudgetError, setCategoryBudgetError] = useState('');
     const [savedNote, setSavedNote] = useState(location.state?.saved || '');
+    const now = new Date();
+    const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+    const [selectedMonth, setSelectedMonth] = useState('all');
 
     useEffect(() => {
         if (savedNote) {
@@ -82,8 +79,24 @@ function Dashboard() {
         };
     }, []);
 
-    const { from: monthFrom, to: monthTo, label: monthLabel } = useMemo(() => monthRange(0), []);
-    const prev = useMemo(() => monthRange(-1), []);
+    const { from: monthFrom, to: monthTo, label: monthLabel } = useMemo(
+        () => monthRangeFor(selectedYear, selectedMonth),
+        [selectedYear, selectedMonth]);
+    const prev = useMemo(() => {
+        if (selectedMonth === 'all') {
+            return monthRangeFor(selectedYear - 1, 'all');
+        }
+        const date = new Date(selectedYear, selectedMonth - 1, 1);
+        return monthRangeFor(date.getFullYear(), date.getMonth());
+    }, [selectedYear, selectedMonth]);
+    const availableYears = useMemo(() => {
+        const years = new Set([new Date().getFullYear()]);
+        [...expenses, ...incomes].forEach((item) => {
+            const year = Number(String(item.date || '').slice(0, 4));
+            if (year) years.add(year);
+        });
+        return [...years].sort((a, b) => b - a);
+    }, [expenses, incomes]);
 
     const monthExpenses = useMemo(
         () => expenses.filter((e) => e.date >= monthFrom && e.date <= monthTo),
@@ -112,24 +125,6 @@ function Dashboard() {
     };
     const incChange = pctChange(monthIncome, prevIncome);
     const expChange = pctChange(monthExpense, prevExpense);
-    const budgetLeft = budgets.total - monthExpense;
-
-    /* Spending this week — last 7 days ending today */
-    const weekData = useMemo(() => {
-        const days = [];
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            days.push(toLocalISODate(d));
-        }
-        const byDay = {};
-        expenses.forEach((e) => { if (byDay[e.date] !== undefined || days.includes(e.date)) byDay[e.date] = (byDay[e.date] || 0) + Number(e.amount || 0); });
-        return {
-            labels: days.map((d) => { const dt = parseLocalDate(d); return `${dt.getDate()} ${MONTHS[dt.getMonth()]}`; }),
-            values: days.map((d) => byDay[d] || 0),
-            range: `${formatDateShort(days[0])} – ${formatDateShort(days[6])}`,
-        };
-    }, [expenses]);
 
     /* Where it went — current-month expenses by category */
     const catRows = useMemo(() => {
@@ -147,7 +142,8 @@ function Dashboard() {
         const all = [
             ...expenses.map((e) => ({ ...e, type: 'expense' })),
             ...incomes.map((i) => ({ ...i, type: 'income' })),
-        ].sort((a, b) => new Date(b.date) - new Date(a.date));
+        ].filter((t) => t.date >= monthFrom && t.date <= monthTo)
+            .sort((a, b) => new Date(b.date) - new Date(a.date));
         const q = search.trim().toLowerCase();
         return all.filter((t) => {
             if (filter === 'income' && t.type !== 'income') return false;
@@ -156,7 +152,7 @@ function Dashboard() {
                 || String(t.category || '').toLowerCase().includes(q))) return false;
             return true;
         });
-    }, [expenses, incomes, search, filter]);
+    }, [expenses, incomes, search, filter, monthFrom, monthTo]);
 
     const chartPalette = useMemo(() => ({
         grid: cssVar('--chart-grid') || '#e8ecf4',
@@ -166,26 +162,6 @@ function Dashboard() {
     }), [theme]);
 
     const firstName = (user?.name || '').split(' ')[0] || 'there';
-
-    const saveBudgetTotal = () => {
-        const value = parseFloat(budgetInput);
-        if (value > 0) {
-            setBudgetsState(setBudgetTotal(value));
-        }
-        setEditingBudget(false);
-    };
-
-    const saveCategoryBudget = (category) => {
-        const value = Number(categoryBudgetInput);
-        if (!Number.isFinite(value) || value <= 0) {
-            setCategoryBudgetError('Enter a budget greater than zero.');
-            return;
-        }
-
-        setBudgetsState(setCategoryBudget(category, value));
-        setEditingCategoryBudget('');
-        setCategoryBudgetError('');
-    };
 
     const editRecentTransaction = (transaction) => {
         navigate(transaction.type === 'income' ? '/income' : '/expenses', {
@@ -204,18 +180,6 @@ function Dashboard() {
         );
     }
 
-    const weekMax = Math.max(...weekData.values, 1);
-    const weekChartData = {
-        labels: weekData.labels,
-        datasets: [{
-            data: weekData.values,
-            backgroundColor: weekData.values.map((v) => (v === weekMax && v > 0 ? '#4f46e5' : '#eeecff')),
-            hoverBackgroundColor: '#4f46e5',
-            borderRadius: 8,
-            borderSkipped: false,
-            maxBarThickness: 34,
-        }],
-    };
     const donutData = {
         labels: catRows.map((r) => r.label),
         datasets: [{
@@ -226,28 +190,6 @@ function Dashboard() {
             hoverOffset: 8,
         }],
     };
-    const customCategoryNames = new Map();
-    getCustomCategories('expense').forEach(({ name }) => {
-        const normalized = String(name ?? '').trim();
-        if (normalized) customCategoryNames.set(normalized.toLowerCase(), normalized);
-    });
-    monthExpenses.forEach((expense) => {
-        const category = String(expense.category ?? '').trim();
-        if (category && categoryMeta(category).custom) {
-            customCategoryNames.set(category.toLowerCase(), category);
-        }
-    });
-    const budgetRows = Object.entries(budgets.byCategory).map(([key, budget]) => ({
-        key,
-        budget: Number(budget),
-        custom: customCategoryNames.has(key.toLowerCase()),
-    }));
-    customCategoryNames.forEach((name) => {
-        if (!budgetRows.some((row) => row.key.toLowerCase() === name.toLowerCase())) {
-            budgetRows.push({ key: name, budget: DEFAULT_CUSTOM_CATEGORY_BUDGET, custom: true });
-        }
-    });
-
     return (
         <div className="dashboard">
             <div className="page-header">
@@ -255,10 +197,6 @@ function Dashboard() {
                     <h1 className="page-heading">Hello, {firstName}</h1>
                     <p className="page-subheading">Here&rsquo;s your money at a glance · {monthLabel}</p>
                 </div>
-                <button className="icon-btn" aria-label="Notifications" title="Budget alerts" onClick={() => navigate('/reports')}>
-                    <Bell size={20} />
-                    {monthExpense > budgets.total * 0.8 && <span className="pip" />}
-                </button>
             </div>
 
             {savedNote && (
@@ -273,10 +211,25 @@ function Dashboard() {
                     </button>
                 </div>
                 <div className="amt">{balanceHidden ? '₹ ••••••' : formatCurrency(balance)}</div>
-                <div className="row">
-                    <div><div className="k"><TrendingUp size={14} /> Income · {MONTHS[new Date().getMonth()]}</div><div className="v">{formatCurrency(monthIncome)}</div></div>
-                    <div><div className="k"><TrendingDown size={14} /> Expenses · {MONTHS[new Date().getMonth()]}</div><div className="v">{formatCurrency(monthExpense)}</div></div>
-                    <div><div className="k"><Target size={14} /> Saved</div><div className="v">{formatCurrency(monthSaved)}</div></div>
+            </div>
+
+            <div className="dashboard-period">
+                <div>
+                    <span>Month</span>
+                    <select
+                        aria-label="Dashboard month"
+                        value={selectedMonth}
+                        onChange={(e) => setSelectedMonth(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                    >
+                        <option value="all">All months</option>
+                        {MONTHS.map((month, index) => <option key={month} value={index}>{month}</option>)}
+                    </select>
+                </div>
+                <div>
+                    <span>Year</span>
+                    <select aria-label="Dashboard year" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                        {availableYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                    </select>
                 </div>
             </div>
 
@@ -285,59 +238,47 @@ function Dashboard() {
                     <div className="k"><span className="chip g"><TrendingUp size={16} /></span>Income</div>
                     <div className="v">{formatCurrency(monthIncome)}</div>
                     <div className={`d ${incChange === null ? 'mut' : incChange >= 0 ? 'up' : 'down'}`}>
-                        {incChange === null ? 'No income last month' : `${incChange >= 0 ? '▲' : '▼'} ${Math.abs(incChange).toFixed(1)}% vs ${prev.label}`}
+                        {incChange === null
+                            ? `No income in ${selectedMonth === 'all' ? 'the previous year' : 'the previous month'}`
+                            : `${incChange >= 0 ? '▲' : '▼'} ${Math.abs(incChange).toFixed(1)}% vs ${prev.label}`}
                     </div>
                 </div>
                 <div className="surface-card stat-card">
                     <div className="k"><span className="chip r"><TrendingDown size={16} /></span>Expenses</div>
                     <div className="v">{formatCurrency(monthExpense)}</div>
                     <div className={`d ${expChange === null ? 'mut' : expChange <= 0 ? 'up' : 'down'}`}>
-                        {expChange === null ? 'No spending last month' : `${expChange <= 0 ? '▼' : '▲'} ${Math.abs(expChange).toFixed(1)}% vs ${prev.label}`}
+                        {expChange === null
+                            ? `No spending in ${selectedMonth === 'all' ? 'the previous year' : 'the previous month'}`
+                            : `${expChange <= 0 ? '▼' : '▲'} ${Math.abs(expChange).toFixed(1)}% vs ${prev.label}`}
                     </div>
                 </div>
                 <div className="surface-card stat-card">
-                    <div className="k"><span className="chip i"><Target size={16} /></span>Budget left</div>
-                    <div className="v">{formatCurrency(budgetLeft)}</div>
-                    <div className="d mut">of {formatCurrency(budgets.total)} monthly budget</div>
+                    <div className="k"><span className="chip i"><Target size={16} /></span>Saved</div>
+                    <div className="v">{formatCurrency(monthSaved)}</div>
+                    <div className="d mut">for {monthLabel}</div>
                 </div>
             </div>
 
-            <div className="chart-grid">
+            <div className="chart-grid dashboard-category-grid">
                 <div className="surface-card">
                     <div className="card-head">
-                        <div><h3>Spending this week</h3><div className="sub">{weekData.range}</div></div>
-                        <Link className="link" to="/analytics">View all</Link>
-                    </div>
-                    {weekData.values.every((v) => v === 0) ? (
-                        <div className="empty">No spending this week yet.</div>
-                    ) : (
-                        <div className="chart-container">
-                            <Bar
-                                data={weekChartData}
-                                options={{
-                                    responsive: true, maintainAspectRatio: false,
-                                    plugins: {
-                                        legend: { display: false },
-                                        tooltip: {
-                                            backgroundColor: chartPalette.tooltipBg, padding: 12, cornerRadius: 10,
-                                            displayColors: false,
-                                            callbacks: { label: (c) => ` ${formatCurrency(c.raw)}` },
-                                        },
-                                    },
-                                    scales: {
-                                        x: { grid: { display: false }, ticks: { color: chartPalette.tick, font: { size: 11 } } },
-                                        y: { beginAtZero: true, grid: { color: chartPalette.grid }, border: { display: false }, ticks: { color: chartPalette.tick, font: { size: 11 }, maxTicksLimit: 5 } },
-                                    },
-                                }}
-                            />
+                        <div><h3>Where it went</h3><div className="sub">Expenses by category · {monthLabel}</div></div>
+                        <div className="where-period">
+                            <select
+                                aria-label="Where it went month"
+                                value={selectedMonth}
+                                onChange={(e) => setSelectedMonth(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                            >
+                                <option value="all">All months</option>
+                                {MONTHS.map((month, index) => <option key={month} value={index}>{month}</option>)}
+                            </select>
+                            <select aria-label="Where it went year" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                                {availableYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                            </select>
                         </div>
-                    )}
-                </div>
-
-                <div className="surface-card">
-                    <div className="card-head"><div><h3>Where it went</h3><div className="sub">Expenses by category · {monthLabel}</div></div></div>
+                    </div>
                     {catRows.length === 0 ? (
-                        <div className="empty">No expenses this month yet.</div>
+                        <div className="empty">No expenses for this period yet.</div>
                     ) : (
                         <div className="donut-wrap">
                             <div className="donut-box">
@@ -376,8 +317,7 @@ function Dashboard() {
                 </div>
             </div>
 
-            <div className="chart-grid">
-                <div className="surface-card">
+            <div className="surface-card dashboard-recent-card">
                     <div className="card-head"><div><h3>Recent transactions</h3><div className="sub">Latest activity first</div></div></div>
                     <div className="search"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} type="text" placeholder="Search transactions…" aria-label="Search transactions" /></div>
                     <div className="filters">
@@ -403,87 +343,6 @@ function Dashboard() {
                             )}
                         </>
                     )}
-                </div>
-
-                <div className="surface-card">
-                    <div className="card-head">
-                        <div>
-                            <h3>Monthly budget</h3>
-                            <div className="sub">{formatCurrency(monthExpense)} of {formatCurrency(budgets.total)} used</div>
-                        </div>
-                        {editingBudget ? (
-                            <span className="budget-edit">
-                                <input
-                                    type="number" min="1" value={budgetInput}
-                                    onChange={(e) => setBudgetInput(e.target.value)}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') saveBudgetTotal(); }}
-                                    aria-label="Monthly budget total" autoFocus
-                                />
-                                <button className="btn btn-primary btn-sm" onClick={saveBudgetTotal}>Save</button>
-                            </span>
-                        ) : (
-                            <button className="link" onClick={() => { setBudgetInput(String(budgets.total)); setEditingBudget(true); }}>Edit</button>
-                        )}
-                    </div>
-                    <div className="prog"><i style={{ width: `${Math.min(100, Math.round((monthExpense / budgets.total) * 100))}%`, background: 'linear-gradient(90deg,#6d5cff,#4f46e5)' }} /></div>
-                    {budgetRows.map(({ key, budget: configuredBudget, custom }) => {
-                        const meta = categoryMeta(key);
-                        const budget = Number.isFinite(configuredBudget) && configuredBudget > 0
-                            ? configuredBudget
-                            : DEFAULT_CUSTOM_CATEGORY_BUDGET;
-                        const spent = monthExpenses
-                            .filter((e) => String(e.category ?? '').trim().toLowerCase() === key.toLowerCase()
-                                || categoryMeta(e.category).key.toLowerCase() === key.toLowerCase())
-                            .reduce((s, e) => s + Number(e.amount || 0), 0);
-                        const pc = Math.min(100, Math.round((spent / budget) * 100));
-                        return (
-                            <div className="budget-row" key={key}>
-                                <div className="top">
-                                    <span>{meta.label}</span>
-                                    <span>
-                                        {formatCurrency(spent)} / {formatCurrency(budget)}
-                                        {custom && editingCategoryBudget !== key && (
-                                            <button
-                                                type="button"
-                                                className="budget-category-trigger"
-                                                onClick={() => {
-                                                    setEditingCategoryBudget(key);
-                                                    setCategoryBudgetInput(String(budget));
-                                                    setCategoryBudgetError('');
-                                                }}
-                                                aria-label={`Edit ${meta.label} monthly budget`}
-                                            >
-                                                Edit
-                                            </button>
-                                        )}
-                                    </span>
-                                </div>
-                                {custom && editingCategoryBudget === key && (
-                                    <>
-                                        <div className="budget-edit budget-category-edit">
-                                            <input
-                                                type="number"
-                                                min="1"
-                                                step="1"
-                                                value={categoryBudgetInput}
-                                                onChange={(e) => setCategoryBudgetInput(e.target.value)}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter') saveCategoryBudget(key);
-                                                    if (e.key === 'Escape') setEditingCategoryBudget('');
-                                                }}
-                                                aria-label={`${meta.label} monthly budget amount`}
-                                            />
-                                            <button className="btn btn-primary btn-sm" onClick={() => saveCategoryBudget(key)}>Save</button>
-                                            <button className="btn btn-secondary btn-sm" onClick={() => setEditingCategoryBudget('')}>Cancel</button>
-                                        </div>
-                                        {categoryBudgetError && <div className="budget-category-error" role="alert">{categoryBudgetError}</div>}
-                                    </>
-                                )}
-                                <div className="prog"><i style={{ width: `${pc}%`, background: meta.color }} /></div>
-                            </div>
-                        );
-                    })}
-                </div>
             </div>
         </div>
     );
