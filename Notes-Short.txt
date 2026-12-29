@@ -73,3 +73,43 @@ If Any Changes Done in Code
 -- git push origin --delete feature1    : delete failed feature1 branch from GitHub also
 
 
+
+
+
+3. Create the Vercel Frontend
+   - Click Create New Project -> Project -> click dropdown of username -> click Add GitHub Scope.
+   - It will redirect to GitHub popup. In Repository Access, click Select Repositories, select expense_tracker repository, save it, and click Import.
+   - Then deploy popup will open. In that, select frontend as Root Directory.
+   - Set Root Directory to frontend. Vercel can normally detect build command and output directory automatically.
+   - Add environment variable VITE_API_URL only if frontend will call full Render backend URL directly.
+   - Keep VITE_API_URL empty because vercel.json will send all /api and Google login requests to the Render backend.
+   - Deploy main branch as Production. feature1 branch will create Preview deployment automatically after push.
+
+   Why feature1 is not showing:
+   - Remove Branch main filter in Deployments. Vercel shows Preview only for branches pushed to same connected GitHub repository after Vercel project is connected.
+
+
+
+
+
+
+
+
+
+
+4. Create the Render backend.
+   In Render, create a Blueprint from render.yaml and enter these values in the Render dashboard:
+     DB_URL=jdbc:postgresql://<neon-host>/<database-name>?sslmode=require
+     DB_USERNAME=<neon-username>
+     DB_PASSWORD=<neon-password>
+     JWT_SECRET=<long-random-secret>
+     FRONTEND_URL=https://your-project.vercel.app
+     CORS_ALLOWED_ORIGINS=https://your-project.vercel.app
+     GOOGLE_CLIENT_ID=<from-google-cloud>
+     GOOGLE_CLIENT_SECRET=<from-google-cloud>
+     GOOGLE_REDIRECT_URI=https://your-project.vercel.app/login/oauth2/code/google
+   Keep the secure cookie settings and 30-day refresh lifetime supplied by render.yaml, and keep all secrets in Render.
+   The backend updates the database when it starts, so back up the database first and check Render logs for errors.
+   Confirm the health check returns HTTP 200 at https://<your-render-service>.onrender.com/api/health.
+
+
