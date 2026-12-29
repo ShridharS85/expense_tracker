@@ -1,0 +1,2 @@
+To add feture move to different branch first 
+git status: check currnt branch 

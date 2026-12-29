@@ -1,0 +1,40 @@
+Expense Tracker — Requirements and Verification Checklist
+
+Existing application improvements
+1. Fix custom category persistence. A user's custom categories must remain available after logout and login and must not be reassigned to the Food category.
+2. Add a hover effect or tooltip to income and expense entries on the dashboard.
+3. Show expense amounts in red.
+4. Ensure future-dated expenses appear on their actual dates in Analytics. Match transaction dates consistently across analytics charts and summaries.
+5. Add month and year selectors to the "Where It Went" section.
+6. Remove "Spending This Week" from the dashboard because the same information is available in Analytics.
+7. Avoid duplicate income, expense, and savings summaries on the dashboard. Use the month/year selection to show the appropriate period.
+8. Allow users to edit and delete their own custom categories. Keep categories user-specific and provide default categories for new accounts.
+
+
+-----------------------
+
+Deployment, installation, and offline-use plan
+1. Deploy the frontend to Vercel and the backend API to Render. Configure the production API URL, allowed CORS origins, database connection, and HTTPS. Verify that the deployed frontend can reach the backend.
+2. Open the production URL in Chrome on a laptop and an Android phone. Verify sign-in, dashboard loading, and creating, editing, and deleting transactions on each device.
+3. Make the frontend an installable Progressive Web App (PWA). Provide a web app manifest, app icons, a service worker, and HTTPS. In Chrome on Android, select "Install app" or "Add to Home screen" from the browser menu, then confirm the installed app launches. Also verify the install option in Chrome on the laptop.
+4. Support offline launch by caching the application shell with a service worker. Store offline transaction changes in IndexedDB and clearly show offline status and unsynchronized changes.
+5. With the installed app offline, add and edit expenses. Confirm the changes remain visible after closing and reopening the app. Keep the device offline for two days and continue updating expenses.
+6. Restore the network and verify pending changes synchronize automatically with the backend when connectivity returns or the app is reopened. Confirm synchronized transactions appear correctly on both devices.
+7. Verify safe synchronization, including retries, duplicate prevention, and conflict handling. Display a clear status or error if synchronization cannot complete.
+8. Repeat the online/offline and synchronization checks in Chrome on the phone and laptop. Document any platform limitations, especially support for background synchronization.
+
+Suggested technologies and responsibilities
+- Vercel: Host the frontend.
+- Render: Host the backend API.
+- PostgreSQL: Persist account and transaction data.
+- PWA manifest and service worker: Enable installation and offline application-shell loading.
+- Workbox: Help manage service-worker caching strategies.
+- IndexedDB (optionally with Dexie.js): Store transactions created or changed while offline.
+- Offline synchronization queue: Track pending operations and submit them when the app is online.
+- Spring Boot API: Validate and process synchronized changes.
+
+Acceptance criteria
+- The app can be installed and launched in Chrome on an Android phone and a laptop.
+- Users can view and update expenses while offline, including after two days without a connection.
+- Offline changes remain queued until connectivity returns and then synchronize automatically.
+- Synced records are correct and do not produce duplicates; synchronization failures are visible to the user.

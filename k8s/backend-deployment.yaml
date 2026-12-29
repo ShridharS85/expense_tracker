@@ -16,7 +16,7 @@ spec:                 # What we want: how many pods, which image, etc.
     spec:             # Pod details: containers, ports, env values
       containers:     # List of containers inside pod
         - name: backend                 # Container name
-          image: shridhars85/expense-backend:v1.0    # Docker image to run
+          image: shridhars85/expense-backend:v1.1    # Docker image to run
           # IfNotPresent = use image already in Minikube, do not download
           imagePullPolicy: IfNotPresent
           ports:

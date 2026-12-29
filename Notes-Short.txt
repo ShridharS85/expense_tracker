@@ -1,0 +1,46 @@
+Expense Tracker - Change, Build & Deploy Guide =========================================
+
+Git workflow
+1. -- git add .
+2. -- git commit -m "new update"
+3. -- git push -u origin main
+
+
+Docker Compose
+Run the application locally:
+-- docker compose build
+-- docker compose up
+
+Build and push images to Docker Hub:
+Replace <dockerhub-username> and <version> with your values.
+-- docker build -t <dockerhub-username>/expense-backend:<version> ./backend
+-- docker build -t <dockerhub-username>/expense-frontend:<version> ./frontend
+-- docker push <dockerhub-username>/expense-backend:<version>
+-- docker push <dockerhub-username>/expense-frontend:<version>
+
+
+Ubuntu WSL path
+When running the commands from Ubuntu/WSL, make sure that you are in the project folder:
+-- cd /mnt/d/project/expense_tracker
+
+
+Minikube deployment
+Update the image names and version tags in k8s/backend-deployment.yaml and
+k8s/frontend-deployment.yaml before applying the deployments.
+
+# Start a local Kubernetes cluster.
+-- minikube start
+# Show the deployments and services in the expense-tracker namespace.
+-- kubectl get deployments,services -n expense-tracker
+# Apply the backend deployment configuration.
+-- kubectl apply -f k8s/backend-deployment.yaml
+# Apply the frontend deployment configuration.
+-- kubectl apply -f k8s/frontend-deployment.yaml
+# Wait until the backend deployment is ready.
+-- kubectl rollout status deployment/backend-deployment -n expense-tracker
+# Wait until the frontend deployment is ready.
+-- kubectl rollout status deployment/frontend-deployment -n expense-tracker
+# Open the frontend service URL.
+-- minikube service frontend-service -n expense-tracker --url
+# Watch the status of pods.
+-- kubectl get pods -w -n expense-tracker
