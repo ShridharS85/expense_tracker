@@ -3,7 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus, X, Pencil, Wallet, SearchX } from 'lucide-react';
 import { formatCurrency, formatDate, formatMonth, getUniqueMonths, todayISO, currencySymbol } from '../utils/formatDate';
 import { getIncomeCategories, categoryMeta, categoryClass, PAYMENT_METHODS } from '../utils/categories';
-import api from '../api/api';
+import { useAuth } from '../context/auth';
+import { useLocalTransactions } from '../offline/useLocalTransactions';
+import { deleteTransaction, saveTransaction } from '../offline/transactionStore';
 import EmptyState from '../components/EmptyState';
 import ConfirmDialog from '../components/ConfirmDialog';
 import './Income.css';
@@ -26,11 +28,11 @@ const emptyForm = {
 function Income() {
     const navigate = useNavigate();
     const location = useLocation();
-    const [incomes, setIncomes] = useState([]);
+    const { user } = useAuth();
+    const { transactions: incomes, loading, reload: fetchIncome } = useLocalTransactions(user.userId, 'income');
     const [form, setForm] = useState(emptyForm);
     const [editingId, setEditingId] = useState(null);
     const [showForm, setShowForm] = useState(false);
-    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [deletingId, setDeletingId] = useState(null);
@@ -50,35 +52,24 @@ function Income() {
             paymentMethod: income.paymentMethod || 'Bank account',
             date: income.date
         });
-        setEditingId(income.id);
+        setEditingId(income.clientId || income.id);
         setShowForm(true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     useEffect(() => {
-        fetchIncome();
-    }, []);
-
-    async function fetchIncome() {
-        try {
-            const res = await api.get('/api/income');
-            setIncomes(res.data);
-            const editId = location.state?.editTransactionId;
-            if (editId !== undefined && editId !== null) {
-                const income = res.data.find((item) => String(item.id) === String(editId));
-                if (income) {
-                    handleEdit(income);
-                } else {
-                    setError('Could not find the income to edit.');
-                }
-                navigate(location.pathname, { replace: true, state: null });
-            }
-        } catch {
-            setError('Failed to load income');
-        } finally {
-            setLoading(false);
-        }
-    };
+        if (loading) return;
+        const editId = location.state?.editTransactionId;
+        if (editId === undefined || editId === null) return;
+        const timer = window.setTimeout(() => {
+            const income = incomes.find((item) => String(item.id) === String(editId)
+                || String(item.clientId) === String(editId));
+            if (income) handleEdit(income);
+            else setError('Could not find the income to edit.');
+            navigate(location.pathname, { replace: true, state: null });
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [loading, incomes, location.state, location.pathname, navigate]);
 
     const availableMonths = useMemo(() => getUniqueMonths(incomes), [incomes]);
 
@@ -142,9 +133,9 @@ function Income() {
 
         try {
             if (editingId) {
-                await api.put(`/api/income/${editingId}`, payload);
+                await saveTransaction(user.userId, 'income', payload, editingId);
             } else {
-                await api.post('/api/income', payload);
+                await saveTransaction(user.userId, 'income', payload);
             }
             await fetchIncome();
             setForm(emptyForm);
@@ -168,13 +159,14 @@ function Income() {
         setDeletingId(id);
         setConfirmDeleteId(null);
         try {
-            await api.delete(`/api/income/${id}`);
+            await deleteTransaction(user.userId, 'income', id);
             setError('');
             setForm(emptyForm);
             setEditingId(null);
             setShowForm(false);
             await fetchIncome();
-        } catch {
+        } catch (error) {
+            console.error('Failed to delete income locally', error);
             setError('Failed to delete income');
         } finally {
             setDeletingId(null);

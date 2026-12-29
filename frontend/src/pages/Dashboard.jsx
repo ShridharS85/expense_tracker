@@ -10,10 +10,10 @@ import {
 import { formatCurrency, toLocalISODate } from '../utils/formatDate';
 import { useTheme, cssVar } from '../utils/theme';
 import { categoryMeta } from '../utils/categories';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import TransactionList from '../components/TransactionList';
 import EmptyState from '../components/EmptyState';
-import api from '../api/api';
+import { useLocalTransactions } from '../offline/useLocalTransactions';
 import './Dashboard.css';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -36,11 +36,10 @@ function Dashboard() {
     const { user } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
-    const [dashboard, setDashboard] = useState(null);
-    const [expenses, setExpenses] = useState([]);
-    const [incomes, setIncomes] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState('');
+    const { transactions: expenses, loading: expensesLoading, error: expenseError } = useLocalTransactions(user?.userId, 'expense');
+    const { transactions: incomes, loading: incomesLoading, error: incomeError } = useLocalTransactions(user?.userId, 'income');
+    const loading = expensesLoading || incomesLoading;
+    const loadError = expenseError || incomeError;
     const [balanceHidden, setBalanceHidden] = useState(false);
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState('all');
@@ -55,29 +54,6 @@ function Dashboard() {
             return () => window.clearTimeout(t);
         }
     }, [savedNote]);
-
-    useEffect(() => {
-        let cancelled = false;
-        Promise.all([
-            api.get('/api/dashboard'),
-            api.get('/api/expenses'),
-            api.get('/api/income'),
-        ]).then(([dashRes, expRes, incRes]) => {
-            if (cancelled) return;
-            setDashboard(dashRes.data);
-            setExpenses(Array.isArray(expRes.data) ? expRes.data : []);
-            setIncomes(Array.isArray(incRes.data) ? incRes.data : []);
-        }).catch((err) => {
-            if (cancelled) return;
-            console.error('Failed to load dashboard', err);
-            setLoadError('Could not load your data. Pull to retry.');
-        }).finally(() => {
-            if (!cancelled) setLoading(false);
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, []);
 
     const { from: monthFrom, to: monthTo, label: monthLabel } = useMemo(
         () => monthRangeFor(selectedYear, selectedMonth),
@@ -115,7 +91,7 @@ function Dashboard() {
     const monthIncome = sum(monthIncomes);
     const monthExpense = sum(monthExpenses);
     const monthSaved = monthIncome - monthExpense;
-    const balance = Number(dashboard?.balance ?? (monthIncome - monthExpense));
+    const balance = sum(incomes) - sum(expenses);
     const prevIncome = sum(prevIncomes);
     const prevExpense = sum(prevExpenses);
 

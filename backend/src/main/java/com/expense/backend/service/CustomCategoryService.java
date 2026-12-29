@@ -34,6 +34,7 @@ public class CustomCategoryService {
     public List<CustomCategoryResponse> getAll(User user) {
         return repository.findAllByUserIdOrderByTypeAscNameAsc(user.getId())
                 .stream()
+                .filter(category -> !category.isDeleted())
                 .map(this::toResponse)
                 .toList();
     }
@@ -71,9 +72,8 @@ public class CustomCategoryService {
                 .toLowerCase(Locale.ROOT);
 
         // Check whether category already exists
-        var existing = repository.findByUserIdAndNormalizedName(
-                user.getId(), normalizedName
-        );
+        var existing = repository.findFirstByUserIdAndNormalizedNameAndDeletedFalse(
+                user.getId(), normalizedName);
 
         if (existing.isPresent()) {
             CustomCategory category = existing.get();
@@ -106,9 +106,8 @@ public class CustomCategoryService {
             // Another request may have created the same category
             // between the initial lookup and database insertion.
 
-            return repository.findByUserIdAndNormalizedName(
-                    user.getId(), normalizedName
-            ).map(saved -> {
+            return repository.findFirstByUserIdAndNormalizedNameAndDeletedFalse(user.getId(), normalizedName)
+                    .map(saved -> {
 
                 if (!saved.getType().equalsIgnoreCase(type)) {
                     throw new IllegalArgumentException(
@@ -126,6 +125,7 @@ public class CustomCategoryService {
     @Transactional
     public CustomCategoryResponse update(Long id, CustomCategoryRequest request, User user) {
         CustomCategory category = repository.findByIdAndUserId(id, user.getId())
+                .filter(existing -> !existing.isDeleted())
                 .orElseThrow(() -> new IllegalArgumentException("Category not found."));
 
         if (request == null || request.getName() == null || request.getName().isBlank()) {
@@ -143,7 +143,7 @@ public class CustomCategoryService {
             throw new IllegalArgumentException("That name is already used by a built-in category.");
         }
 
-        var duplicate = repository.findByUserIdAndNormalizedName(user.getId(), normalizedName);
+        var duplicate = repository.findFirstByUserIdAndNormalizedNameAndDeletedFalse(user.getId(), normalizedName);
         if (duplicate.isPresent() && !duplicate.get().getId().equals(id)) {
             throw new IllegalArgumentException("A category with this name already exists.");
         }
@@ -154,6 +154,7 @@ public class CustomCategoryService {
         category.setColor(request.getColor());
         category.setSoft(request.getSoft());
         category.setIcon(request.getIcon());
+        category.setModifiedAt(java.time.Instant.now());
         return toResponse(repository.saveAndFlush(category));
     }
 
@@ -161,17 +162,22 @@ public class CustomCategoryService {
     public void delete(Long id, User user) {
         CustomCategory category = repository.findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Category not found."));
-        repository.delete(category);
+        if (category.isDeleted()) return;
+        category.setDeleted(true);
+        category.setModifiedAt(java.time.Instant.now());
+        repository.save(category);
     }
 
     private CustomCategoryResponse toResponse(CustomCategory category) {
         return new CustomCategoryResponse(
                 category.getId(),
+                category.getClientId(),
                 category.getName(),
                 category.getType(),
                 category.getColor(),
                 category.getSoft(),
-                category.getIcon()
+                category.getIcon(),
+                category.getModifiedAt()
         );
     }
 }

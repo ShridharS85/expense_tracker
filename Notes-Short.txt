@@ -25,22 +25,51 @@ When running the commands from Ubuntu/WSL, make sure that you are in the project
 
 
 Minikube deployment
-Update the image names and version tags in k8s/backend-deployment.yaml and
-k8s/frontend-deployment.yaml before applying the deployments.
+Update the image names and version tags in k8s/backend-deployment.yaml and k8s/frontend-deployment.yaml before applying the deployments.
+-- minikube start                                                           # Start a local Kubernetes cluster.
+-- kubectl apply -f k8s/backend-deployment.yaml                             # Apply the backend deployment.
+-- kubectl rollout status deployment/backend-deployment -n expense-tracker  # Wait for the backend to be ready.
+-- kubectl apply -f k8s/frontend-deployment.yaml                            # Apply the frontend deployment.
+-- kubectl rollout status deployment/frontend-deployment -n expense-tracker # Wait for the frontend to be ready.
+-- kubectl get deployments,services -n expense-tracker                      # Show the deployments and services.
+-- minikube service frontend-service -n expense-tracker --url               # Show the frontend URL.
+-- kubectl get pods -w -n expense-tracker                                   # Watch the pods.
 
-# Start a local Kubernetes cluster.
--- minikube start
-# Show the deployments and services in the expense-tracker namespace.
--- kubectl get deployments,services -n expense-tracker
-# Apply the backend deployment configuration.
--- kubectl apply -f k8s/backend-deployment.yaml
-# Apply the frontend deployment configuration.
--- kubectl apply -f k8s/frontend-deployment.yaml
-# Wait until the backend deployment is ready.
--- kubectl rollout status deployment/backend-deployment -n expense-tracker
-# Wait until the frontend deployment is ready.
--- kubectl rollout status deployment/frontend-deployment -n expense-tracker
-# Open the frontend service URL.
--- minikube service frontend-service -n expense-tracker --url
-# Watch the status of pods.
--- kubectl get pods -w -n expense-tracker
+
+
+
+
+
+If Any Changes Done in Code
+
+1. Start New Feature Branch
+-- git status                           : check current branch is main and no changed files
+-- git checkout -b feature1             : create feature1 branch and move to it, do changes here only
+-- git status                           : confirm you are now in feature1 branch
+
+2. Push Code to New Branch
+-- git status                           : check all files changed in feature1 branch
+-- git add .                            : select all changed files for commit
+-- git commit -m "Add offline PWA sync" : save changes in feature1 branch with a message
+-- git push -u origin feature1          : send feature1 branch and code to GitHub first time
+-- git status                           : confirm nothing is left uncommitted
+
+3. Merge Feature Into Main, If Working Correctly
+-- git checkout main                    : go back to main branch for merging
+-- git merge feature1                   : bring feature1 changes into main
+-- git push origin main                 : send updated main code to GitHub
+-- git branch -d feature1               : delete feature1 branch from your laptop, work is finished
+-- git push origin --delete feature1    : delete feature1 branch from GitHub also
+
+4. Feature Failed, Discard It - Not Committed
+-- git restore .                        : delete all uncommitted changes in tracked files, permanent
+-- git clean -fd                        : delete all new untracked files, permanent
+-- git checkout main                    : go back to your previous correct main code
+-- git branch -D feature1               : force delete failed feature1 branch
+
+5. Feature Failed, Discard It - Already Committed and Pushed
+-- git checkout main                    : go back to your previous correct main code
+-- git branch -D feature1               : force delete failed feature1 branch from your laptop
+-- git push origin --delete feature1    : delete failed feature1 branch from GitHub also
+
+

@@ -11,5 +11,9 @@ public interface CustomCategoryRepository extends JpaRepository<CustomCategory, 
 
     Optional<CustomCategory> findByUserIdAndNormalizedName(Long userId, String normalizedName);
 
+    Optional<CustomCategory> findFirstByUserIdAndNormalizedNameAndDeletedFalse(Long userId, String normalizedName);
+
     Optional<CustomCategory> findByIdAndUserId(Long id, Long userId);
+
+    Optional<CustomCategory> findByUserIdAndClientId(Long userId, String clientId);
 }

@@ -1,2 +1,145 @@
-To add feture move to different branch first 
-git status: check currnt branch 
+OFFLINE-READY EXPENSE TRACKER
+Installable PWA: completed work and next steps
+==============================================
+
+WHAT THE FEATURE DOES
+---------------------
+- Install Expense Tracker from its HTTPS website as a PWA; no APK or Play Store is needed.
+- The service worker caches the app files so the app can open offline after you visit it online.
+- Expenses, income, and custom categories save on this device first and remain after closing the app.
+- The app syncs automatically when it opens, when the internet returns, and after you make a change.
+- The Sync now / Retry button in Account and Settings is optional; automatic sync still works without pressing it.
+- Dashboard, transactions, analytics, reports, and exports use local transaction data while offline.
+- Device IDs prevent duplicate uploads, deletes are kept as markers until synced, and the later edit wins during conflicts.
+- After online login, a secure HttpOnly refresh cookie keeps the session for about 30 days by default and refreshes during online use.
+- Existing screens and design remain; only the required offline, install, and sync controls were added.
+
+NEW FILES AND WHAT THEY DO
+--------------------------
+
+Frontend files:
+- database.js defines local IndexedDB tables for transactions, categories, settings, and sync information.
+- transactionStore.js saves local changes, maintains the pending queue, and applies data received from the backend.
+- SyncContext.jsx starts automatic sync, retries failures, and tracks sync status.
+- syncStatusContext.js shares sync status and the Sync now action with app screens.
+- useLocalTransactions.js gives screens access to locally stored transactions.
+- merge.js applies the latest-edit-wins timestamp rule.
+- SyncStatusCard.jsx and SyncStatusCard.css display sync status and the manual Sync now / Retry button.
+- PwaControls.jsx displays app installation and update options.
+- pwa.js registers the PWA service worker.
+- auth.js provides the shared login context used by app screens.
+- pwa-192.png, pwa-512.png, pwa-192.svg, and pwa-512.svg are the app icons.
+- offline-store.test.js checks local storage, pending changes, and delete markers.
+- offline-sync.test.js checks sync conflict and acknowledgement rules.
+
+Backend files:
+- SyncController.java provides the signed-in sync endpoint.
+- SyncService.java uploads changes, prevents duplicate records, resolves edits, and returns account data.
+- SyncChange.java, SyncRequest.java, and SyncResponse.java define the sync request and response data.
+- RefreshSessionService.java creates, refreshes, and revokes long login sessions.
+- RefreshToken.java stores refresh-token records safely on the backend.
+- HealthController.java provides the endpoint Render uses to check backend health.
+- SyncServiceTest.java tests backend sync behavior.
+
+Deployment files:
+- render.yaml tells Render how to build and run the backend.
+- vercel.json tells Vercel where API and Google sign-in requests should go.
+
+EXISTING FILES UPDATED
+----------------------
+- Expense.java, Income.java, and CustomCategory.java now store device IDs, edit times, and delete markers for syncing.
+- ExpenseService.java, IncomeService.java, CustomCategoryService.java, and their repositories save sync changes and hide deleted records from normal screens.
+- AuthController.java, AuthService.java, AuthCookieService.java, OAuth2SuccessHandler.java, and api.js support secure refresh sessions and Google sign-in.
+- AddTransaction.jsx, Expenses.jsx, Income.jsx, Dashboard.jsx, Analytics.jsx, and Reports.jsx now use local data for offline work.
+- Profile.jsx, Settings.jsx, and Navbar.jsx display sync status and provide manual sync without disabling automatic sync.
+- vite.config.js and index.html configure PWA installation and offline caching; package.json and package-lock.json include the required libraries.
+- allow-custom-expense-categories.sql adds sync fields to existing database records.
+- application.properties reads backend settings from environment variables.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+WHAT IS NOT DONE YET
+--------------------
+- The changes are still local on branch feature1 and have not been committed, pushed to GitHub, or deployed to Neon, Render, or Vercel.
+- The app has not yet been tested on your real phone or against your production database.
+- Deploy the services and complete the offline test below before relying on the app for daily expenses.
+
+NEXT STEPS
+----------
+
+1. Push the code to GitHub.
+   Check the branch and changed files first, and make sure no unrelated files or secrets are included:
+     git branch --show-current
+     git status --short
+   If the branch is feature1 and the listed changes are intended, commit and push:
+     git add -A
+     git commit -m "Add offline PWA sync"
+     git push -u origin feature1
+   If the live services deploy from main, open a pull request from feature1 to main and merge it when ready.
+   Never commit or push a .env file, password, database URL, or Google secret.
+
+2. Create the Neon database.
+   Back up any existing database, create a PostgreSQL database in Neon, and keep its host, name, username, and password private.
+   Set DB_URL in Render to jdbc:postgresql://<neon-host>/<database-name>?sslmode=require.
+
+3. Create the Vercel frontend.
+   Import the GitHub repository into Vercel, set Root Directory to frontend, use npm run build, and set Output Directory to dist.
+   Leave VITE_API_URL empty because Vercel forwards API and Google sign-in requests to Render.
+   Copy the Vercel website URL, for example https://your-project.vercel.app.
+
+4. Create the Render backend.
+   In Render, create a Blueprint from render.yaml and enter these values in the Render dashboard:
+     DB_URL=jdbc:postgresql://<neon-host>/<database-name>?sslmode=require
+     DB_USERNAME=<neon-username>
+     DB_PASSWORD=<neon-password>
+     JWT_SECRET=<long-random-secret>
+     FRONTEND_URL=https://your-project.vercel.app
+     CORS_ALLOWED_ORIGINS=https://your-project.vercel.app
+     GOOGLE_CLIENT_ID=<from-google-cloud>
+     GOOGLE_CLIENT_SECRET=<from-google-cloud>
+     GOOGLE_REDIRECT_URI=https://your-project.vercel.app/login/oauth2/code/google
+   Keep the secure cookie settings and 30-day refresh lifetime supplied by render.yaml, and keep all secrets in Render.
+   The backend updates the database when it starts, so back up the database first and check Render logs for errors.
+   Confirm the health check returns HTTP 200 at https://<your-render-service>.onrender.com/api/health.
+
+5. Connect the URLs and Google sign-in.
+   The current Vercel config expects expense-tracker-backend.onrender.com; if Render gives another hostname, update vercel.json and redeploy Vercel.
+   Add https://your-project.vercel.app/login/oauth2/code/google as an authorized redirect URI in Google Cloud Console.
+   Use the same Vercel URL in FRONTEND_URL, CORS_ALLOWED_ORIGINS, GOOGLE_REDIRECT_URI, and Google Console, then redeploy Render.
+
+6. Install the app on your phone.
+   While online, open the Vercel HTTPS link, sign in, and wait for your data to load and sync.
+   On Android, open the link in Chrome, choose Install app or Add to Home screen, and launch the new home-screen icon.
+   On iPhone, open the link in Safari, tap Share, choose Add to Home Screen, and launch the new home-screen icon.
+   There is no APK to download; if Update app appears after deployment, tap it to load the latest version.
+
+7. Test before entering real daily expenses.
+   Open the installed app online and confirm your existing data is visible.
+   Turn on airplane mode, add/edit/delete an expense, income, and custom category, then close and reopen the app offline.
+   Confirm the data remains visible and the app shows Offline or Pending.
+   Restore internet, open the app, and wait for Synced.
+   Sign in on a second browser or device and confirm the same changes appear once, including deletes.
+   Also test Google sign-in and the Sync now / Retry button.
+
+IMPORTANT
+---------
+- Do not clear browser/site data or uninstall the app while changes are pending; pending data is stored on that device.
+- iPhone may restrict background sync, so open the app online and wait for Synced.
+- Render's free service may sleep while unused, so the first request can take longer to wake it.
+- Frontend tests, production build, targeted lint, and all 12 backend tests passed locally using a temporary H2 test database.
+- The live Neon database and real-phone offline flow still need to be tested.

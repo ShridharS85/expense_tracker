@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import {
     LayoutDashboard,
     ChartPie,
@@ -12,17 +12,29 @@ import {
     LogOut,
     Plus,
 } from 'lucide-react';
+import PwaControls from '../offline/PwaControls';
+import { useSyncStatus } from '../offline/syncStatusContext';
 import './Navbar.css';
 
 function Navbar() {
     const { user, logout } = useAuth();
+    const sync = useSyncStatus();
     const location = useLocation();
     const navigate = useNavigate();
 
-    const handleLogout = () => {
-        logout();
+    const handleLogout = async () => {
+        if (sync.pending > 0 && !window.confirm(
+            `You have ${sync.pending} change${sync.pending === 1 ? '' : 's'} waiting to sync. They will remain on this device if you log out. Continue?`
+        )) return;
+        await logout();
         navigate('/login');
     };
+
+    const syncLabel = sync.status === 'offline' ? `Offline${sync.pending ? ` · Pending: ${sync.pending}` : ''}`
+        : sync.status === 'syncing' ? `Syncing${sync.pending ? ` · Pending: ${sync.pending}` : ''}`
+            : sync.status === 'failed' ? 'Sync failed — Retry'
+                : sync.pending ? `Pending: ${sync.pending} changes`
+                    : 'Synced';
 
     const isActive = (path) => location.pathname === path
         || (path === '/profile' && location.pathname === '/settings');
@@ -75,6 +87,7 @@ function Navbar() {
                 <Link to="/profile" className="topbar-avatar" aria-label="Go to profile">
                     {initials}
                 </Link>
+                <PwaControls />
             </header>
 
             {/* Desktop sidebar */}
@@ -105,6 +118,15 @@ function Navbar() {
                     <Link to="/add" className="side-add">
                         <Plus size={18} /> Add Transaction
                     </Link>
+
+                    <div className={`sync-control sync-${sync.status}`} role="status" aria-live="polite">
+                        <span>{syncLabel}</span>
+                        <button type="button" onClick={sync.syncNow} disabled={sync.status === 'syncing'}>
+                            {sync.status === 'failed' ? 'Retry' : 'Sync now'}
+                        </button>
+                        {sync.error && <small>{sync.error}</small>}
+                    </div>
+                    <PwaControls />
 
                     <div className="navbar-footer">
                         <Link to="/profile" className="nav-user-section">

@@ -1,5 +1,7 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../api/api';
+import { AuthContext } from './auth';
+import { getPendingChanges, mirrorUserData } from '../offline/transactionStore';
 import {
     clearActiveCategoryUser,
     clearLegacyCustomCategories,
@@ -11,8 +13,16 @@ import {
 import Spinner from '../components/Spinner';
 import './AuthContext.css';
 
-const AuthContext = createContext(null);
 const CATEGORY_SYNC_ERROR = 'Saved categories could not be loaded. Check your connection and try again.';
+const LOCAL_SETTINGS_KEYS = [
+    'expense-tracker-currency',
+    'expense-tracker-theme',
+    'expense-tracker-compact-mode',
+    'expense-tracker-email-alerts',
+    'expense-tracker-default-report',
+    'expense-tracker-budget-alerts',
+    'expense-tracker-weekly-summary',
+];
 
 function parseJwt(token) {
     try {
@@ -50,51 +60,90 @@ async function syncCustomCategoriesForUser(userId) {
     if (!Array.isArray(response.data)) {
         throw new Error('The saved categories response was invalid.');
     }
-    replaceCustomCategoriesForUser(userId, response.data);
+    const categoriesByClientId = new Map(
+        response.data.map((category) => [String(category.clientId || category.id), category])
+    );
+    const pendingCategories = await getPendingChanges(userId);
+    pendingCategories.filter((item) => item.type === 'category' && item.record).forEach((item) => {
+        const key = String(item.clientId);
+        if (item.record.deleted) categoriesByClientId.delete(key);
+        else categoriesByClientId.set(key, item.record);
+    });
+    replaceCustomCategoriesForUser(userId, [...categoriesByClientId.values()]);
     if (legacyCategories.length) clearLegacyCustomCategories();
 }
 
 export function AuthProvider({ children }) {
-    const [initialAuth] = useState(() => {
-        const token = localStorage.getItem('token');
-        return { token, decoded: token ? parseJwt(token) : null };
-    });
     const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(Boolean(initialAuth.token && initialAuth.decoded));
+    const [loading, setLoading] = useState(true);
     const [categorySyncError, setCategorySyncError] = useState('');
 
     useEffect(() => {
         let isMounted = true;
-        const { token, decoded } = initialAuth;
-        if (!token) return () => { isMounted = false; };
-        if (!decoded) {
-            localStorage.removeItem('token');
-            clearActiveCategoryUser();
-            return () => { isMounted = false; };
-        }
+        const initialize = async () => {
+            if (localStorage.getItem('expense-tracker-logged-out') === 'true') {
+                if (navigator.onLine) {
+                    try {
+                        await api.post('/api/auth/logout');
+                        localStorage.removeItem('expense-tracker-logged-out');
+                    } catch (error) {
+                        console.error('Could not revoke the signed-out session', error);
+                    }
+                }
+                if (isMounted) setLoading(false);
+                return;
+            }
+            let token = localStorage.getItem('token');
+            let decoded = token ? parseJwt(token) : null;
 
-        const nextUser = {
-            email: decoded.sub,
-            name: decoded.name,
-            role: decoded.role,
-            userId: decoded.userId
-        };
-        syncCustomCategoriesForUser(nextUser.userId)
-            .catch((error) => {
-                console.error('Failed to sync custom categories', error);
+            if (!token && localStorage.getItem('expense-tracker-logged-out') !== 'true') {
+                try {
+                    const response = await api.post('/api/auth/refresh');
+                    token = response.data.token;
+                    decoded = parseJwt(token);
+                    localStorage.setItem('token', token);
+                } catch {
+                    if (isMounted) setLoading(false);
+                }
+            }
+
+            if (!token || !decoded) {
+                if (token) localStorage.removeItem('token');
+                clearActiveCategoryUser();
+                if (isMounted) setLoading(false);
+                return;
+            }
+
+            const nextUser = {
+                email: decoded.sub,
+                name: decoded.name,
+                role: decoded.role,
+                userId: decoded.userId,
+            };
+            try {
+                await syncCustomCategoriesForUser(nextUser.userId);
+                const preferences = Object.fromEntries(
+                    LOCAL_SETTINGS_KEYS.map((key) => [key, localStorage.getItem(key)])
+                );
+                await mirrorUserData(nextUser.userId, getCustomCategories(), preferences);
+                if (isMounted) setCategorySyncError('');
+            } catch (error) {
+                console.error('Failed to sync cached user data', error);
                 if (isMounted) setCategorySyncError(CATEGORY_SYNC_ERROR);
-            })
-            .finally(() => {
+            } finally {
                 if (isMounted) {
                     setUser(nextUser);
                     setLoading(false);
                 }
-            });
+            }
+        };
+        initialize();
 
         return () => { isMounted = false; };
-    }, [initialAuth]);
+    }, []);
 
     const login = useCallback(async (data) => {
+        localStorage.removeItem('expense-tracker-logged-out');
         localStorage.setItem('token', data.token);
         const nextUser = {
             email: data.email,
@@ -104,6 +153,10 @@ export function AuthProvider({ children }) {
         };
         try {
             await syncCustomCategoriesForUser(nextUser.userId);
+            const preferences = Object.fromEntries(
+                LOCAL_SETTINGS_KEYS.map((key) => [key, localStorage.getItem(key)])
+            );
+            await mirrorUserData(nextUser.userId, getCustomCategories(), preferences);
             setCategorySyncError('');
         } catch (error) {
             console.error('Failed to sync custom categories', error);
@@ -112,7 +165,14 @@ export function AuthProvider({ children }) {
         setUser(nextUser);
     }, []);
 
-    const logout = useCallback(() => {
+    const logout = useCallback(async () => {
+        try {
+            await api.post('/api/auth/logout');
+            localStorage.removeItem('expense-tracker-logged-out');
+        } catch (error) {
+            console.error('Could not revoke the server session', error);
+            localStorage.setItem('expense-tracker-logged-out', 'true');
+        }
         localStorage.removeItem('token');
         clearActiveCategoryUser();
         setCategorySyncError('');
@@ -132,12 +192,4 @@ export function AuthProvider({ children }) {
             {children}
         </AuthContext.Provider>
     );
-}
-
-export function useAuth() {
-    const context = useContext(AuthContext);
-    if (!context) {
-        throw new Error('useAuth must be used within an AuthProvider');
-    }
-    return context;
 }

@@ -2,13 +2,13 @@ import { useRef, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Plus, Pencil, Trash2 } from 'lucide-react';
 import { formatCurrency, todayISO } from '../utils/formatDate';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import {
     getExpenseCategories, getIncomeCategories, validateCustomCategory, cacheCustomCategory,
     removeCachedCustomCategory, CategoryIcon, CUSTOM_COLORS, ICON_NAMES, PAYMENT_METHODS,
 } from '../utils/categories';
 import { TransactionRow } from '../components/TransactionList';
-import api from '../api/api';
+import { deleteCustomCategory, saveCustomCategory, saveTransaction } from '../offline/transactionStore';
 import './AddTransaction.css';
 
 const QUICK_ADD = [
@@ -20,7 +20,7 @@ const QUICK_ADD = [
 
 function AddTransaction() {
     const navigate = useNavigate();
-    const { categorySyncError } = useAuth();
+    const { user, categorySyncError } = useAuth();
     const [type, setType] = useState('expense');
     const [amount, setAmount] = useState('');
     const [category, setCategory] = useState('FOOD');
@@ -79,34 +79,10 @@ function AddTransaction() {
             soft: color.soft,
             icon: newIcon,
         };
-        if (editingCategory) {
-            setCreatingCategory(true);
-            setCreateError('');
-            const cleanName = newName.trim().replace(/\s+/g, ' ');
-            if (!cleanName) {
-                setCreatingCategory(false);
-                setCreateError('Give the category a name.');
-                return;
-            }
-            try {
-                const response = await api.put(`/api/custom-categories/${editingCategory.id}`, {
-                    ...categoryData,
-                    name: cleanName,
-                });
-                cacheCustomCategory(response.data);
-                setCategory(response.data.name);
-                setEditingCategory(null);
-                setNewName('');
-                setCreateOpen(false);
-                setCustomTick((v) => v + 1);
-            } catch (err) {
-                setCreateError(err.response?.data?.error || err.response?.data?.message || 'Could not update this category.');
-            } finally {
-                setCreatingCategory(false);
-            }
-            return;
-        }
-        const validation = validateCustomCategory(categoryData);
+        const validation = validateCustomCategory({
+            ...categoryData,
+            excludeId: editingCategory?.id,
+        });
         if (!validation.ok) {
             setCreateError(validation.error);
             return;
@@ -115,21 +91,23 @@ function AddTransaction() {
         setCreatingCategory(true);
         setCreateError('');
         try {
-            const response = await api.post('/api/custom-categories', {
+            const saved = await saveCustomCategory(user.userId, {
                 ...categoryData,
                 name: validation.name,
-            });
-            cacheCustomCategory(response.data);
+                ...(editingCategory ? {
+                    id: editingCategory.id,
+                    clientId: editingCategory.clientId,
+                } : {}),
+            }, editingCategory?.clientId);
+            cacheCustomCategory(saved);
+            setCategory(saved.name);
+            setEditingCategory(null);
             setNewName('');
             setCreateOpen(false);
-            setCategory(response.data.name);
             setCustomTick((v) => v + 1);
         } catch (err) {
-            setCreateError(
-                err.response?.data?.error
-                || err.response?.data?.message
-                || 'Could not save this category. Please try again.'
-            );
+            console.error('Could not save the category locally', err);
+            setCreateError('Could not save this category on this device. Please try again.');
         } finally {
             setCreatingCategory(false);
         }
@@ -151,7 +129,7 @@ function AddTransaction() {
         setCreatingCategory(true);
         setCreateError('');
         try {
-            await api.delete(`/api/custom-categories/${categoryDefinition.id}`);
+            await deleteCustomCategory(user.userId, categoryDefinition);
             removeCachedCustomCategory(categoryDefinition.id);
             if (category === categoryDefinition.name) {
                 setCategory(type === 'income' ? 'SALARY' : 'FOOD');
@@ -184,8 +162,8 @@ function AddTransaction() {
             paymentMethod: method,
         };
         try {
-            const response = await api.post(type === 'income' ? '/api/income' : '/api/expenses', payload);
-            const savedCategory = response.data?.category || category;
+            await saveTransaction(user.userId, type, payload);
+            const savedCategory = category;
             navigate('/dashboard', { state: { saved: `${type === 'income' ? 'Income' : 'Expense'} added: ${title.trim()} · ${savedCategory} · ${formatCurrency(amt)}` } });
         } catch (err) {
             setError(err.response?.data?.error || err.response?.data?.message || 'Could not save the transaction. Please try again.');

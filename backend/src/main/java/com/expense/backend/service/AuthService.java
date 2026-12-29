@@ -1,31 +1,35 @@
 package com.expense.backend.service;
 
 
-import com.expense.backend.dto.AuthResponse;
+import com.expense.backend.auth.AuthSession;
 import com.expense.backend.dto.LoginRequest;
 import com.expense.backend.dto.RegisterRequest;
 import com.expense.backend.entity.User;
 import com.expense.backend.enums.Provider;
 import com.expense.backend.enums.Role;
 import com.expense.backend.repository.UserRepository;
-import com.expense.backend.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
+    private final RefreshSessionService refreshSessionService;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            RefreshSessionService refreshSessionService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
+        this.refreshSessionService = refreshSessionService;
     }
 
-    public AuthResponse register(RegisterRequest request) {
+    @Transactional
+    public AuthSession register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email is already registered");
         }
@@ -39,11 +43,11 @@ public class AuthService {
 
         userRepository.save(user);
 
-        String token = jwtService.generateToken(user);
-        return new AuthResponse(token, user.getId(), user.getEmail(), user.getName(), user.getRole().name());
+        return refreshSessionService.issue(user);
     }
 
-    public AuthResponse login(LoginRequest request) {
+    @Transactional
+    public AuthSession login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new RuntimeException("Invalid email or password"));
 
@@ -55,7 +59,21 @@ public class AuthService {
             throw new RuntimeException("Invalid email or password");
         }
 
-        String token = jwtService.generateToken(user);
-        return new AuthResponse(token, user.getId(), user.getEmail(), user.getName(), user.getRole().name());
+        return refreshSessionService.issue(user);
+    }
+
+    @Transactional
+    public AuthSession loginWithGoogle(User user) {
+        return refreshSessionService.issue(user);
+    }
+
+    @Transactional
+    public AuthSession refresh(String rawToken) {
+        return refreshSessionService.refresh(rawToken);
+    }
+
+    @Transactional
+    public void logout(String rawToken) {
+        refreshSessionService.revoke(rawToken);
     }
 }

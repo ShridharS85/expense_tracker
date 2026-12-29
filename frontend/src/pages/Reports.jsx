@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Bar } from 'react-chartjs-2';
 import {
     Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend,
@@ -9,11 +9,11 @@ import {
 import { formatCurrency, formatDate, formatDateShort, parseLocalDate, toLocalISODate, todayISO } from '../utils/formatDate';
 import { useTheme, cssVar } from '../utils/theme';
 import { categoryMeta, getExpenseCategories, getIncomeCategories, CategoryIcon } from '../utils/categories';
-import { downloadFile } from '../utils/downloadFile';
+import { useAuth } from '../context/auth';
+import { useLocalTransactions } from '../offline/useLocalTransactions';
 import TransactionList from '../components/TransactionList';
 import EmptyState from '../components/EmptyState';
 import Spinner from '../components/Spinner';
-import api, { apiBaseURL } from '../api/api';
 import './Reports.css';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
@@ -130,43 +130,26 @@ function categorySummary(list) {
 
 function Reports() {
     const theme = useTheme();
+    const { user } = useAuth();
+    const { transactions: expenses, loading: expensesLoading, error: expenseError } = useLocalTransactions(user.userId, 'expense');
+    const { transactions: incomes, loading: incomesLoading, error: incomeError } = useLocalTransactions(user.userId, 'income');
     const [type, setType] = useState('all');
     const [category, setCategory] = useState('All');
     const [preset, setPreset] = useState('this-month');
     const [startDate, setStartDate] = useState(() => presetRange('this-month')[0]);
     const [endDate, setEndDate] = useState(() => presetRange('this-month')[1]);
-    const [records, setRecords] = useState([]);
-    const [loadedRange, setLoadedRange] = useState('');
-    const [loadError, setLoadError] = useState(null);
     const [downloaded, setDownloaded] = useState(null);
     const [downloadError, setDownloadError] = useState('');
     const [downloadingFormat, setDownloadingFormat] = useState(null);
 
     const rangeValid = startDate && endDate && startDate <= endDate;
-    const rangeKey = rangeValid ? `${startDate}|${endDate}` : '';
-    const loading = rangeValid && loadedRange !== rangeKey;
-
-    useEffect(() => {
-        if (!rangeValid) return;
-        let cancelled = false;
-        Promise.all([
-            api.get('/api/reports/expenses', { params: { startDate, endDate } }),
-            api.get('/api/reports/income', { params: { startDate, endDate } }),
-        ]).then(([expRes, incRes]) => {
-            if (cancelled) return;
-            const exps = (Array.isArray(expRes.data) ? expRes.data : []).map((e) => ({ ...e, type: 'expense' }));
-            const incs = (Array.isArray(incRes.data) ? incRes.data : []).map((i) => ({ ...i, type: 'income' }));
-            setRecords([...exps, ...incs].sort((a, b) => new Date(b.date) - new Date(a.date)));
-            setLoadError(null);
-        }).catch((err) => {
-            console.error('Failed to fetch report data', err);
-            if (!cancelled) {
-                setRecords([]);
-                setLoadError({ rangeKey, message: 'Could not load report data. Please try again.' });
-            }
-        }).finally(() => { if (!cancelled) setLoadedRange(rangeKey); });
-        return () => { cancelled = true; };
-    }, [startDate, endDate, rangeValid, rangeKey]);
+    const loading = expensesLoading || incomesLoading;
+    const loadError = expenseError || incomeError;
+    const records = useMemo(() => [
+        ...expenses.map((item) => ({ ...item, type: 'expense' })),
+        ...incomes.map((item) => ({ ...item, type: 'income' })),
+    ].filter((item) => rangeValid && item.date >= startDate && item.date <= endDate)
+        .sort((a, b) => new Date(b.date) - new Date(a.date)), [expenses, incomes, rangeValid, startDate, endDate]);
 
     const filtered = useMemo(() => !rangeValid ? [] : records.filter((r) => {
         if (type === 'expense' && r.type !== 'expense') return false;
@@ -271,24 +254,6 @@ function Reports() {
         if (!list.length) { setDownloadError('No transactions to download for these filters.'); return; }
         setDownloadError('');
         setDownloadingFormat(format);
-        const fallbackFilename = `expense-report-${cat === 'All' ? 'all-categories' : String(cat).toLowerCase()}-${startDate}-to-${endDate}.${format === 'excel' ? 'xlsx' : 'pdf'}`;
-
-        /* Server export first (with ?category= when one is picked). The
-           server only exports a single type, so combined (all) reports and
-           per-category downloads of the other type go straight to the
-           client-side builder. */
-        const serverType = typeOverride || (t === 'all' ? null : t);
-        if (serverType) {
-            const params = new URLSearchParams({ startDate, endDate, type: serverType });
-            if (cat !== 'All') params.set('category', cat);
-            try {
-                await downloadFile(`${apiBaseURL}/api/reports/export/${format}?${params.toString()}`, fallbackFilename);
-                setDownloaded(format);
-                window.setTimeout(() => setDownloaded(null), 2000);
-                setDownloadingFormat(null);
-                return;
-            } catch { /* fall through to the client-side export */ }
-        }
         try {
             const { blob, fileName } = await buildExportBlob(format, list, startDate, endDate, cat, t);
             triggerDownload(blob, fileName, format);
@@ -363,7 +328,7 @@ function Reports() {
                 </p>
             </div>
 
-            {rangeValid && loadError?.rangeKey === rangeKey && <div className="alert alert-error" role="alert">{loadError.message}</div>}
+            {loadError && <div className="alert alert-error" role="alert">{loadError}</div>}
 
             {loading && rangeValid ? (
                 <div className="page-loading"><Spinner label="Loading report..." /></div>

@@ -11,6 +11,8 @@ import com.expense.backend.repository.ExpenseRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class ExpenseService {
@@ -24,12 +26,14 @@ public class ExpenseService {
     public List<ExpenseResponse> getAllExpenses(User user) {
         return expenseRepository.findAllByUserIdOrderByDateDesc(user.getId())
                 .stream()
+                .filter(expense -> !expense.isDeleted())
                 .map(this::toResponse)
                 .toList();
     }
 
     public List<Expense> getExpensesByDateRange(User user, java.time.LocalDate start, java.time.LocalDate end) {
-        return expenseRepository.findByUserIdAndDateBetweenOrderByDateAsc(user.getId(), start, end);
+        return expenseRepository.findByUserIdAndDeletedFalseAndDateBetweenOrderByDateAsc(
+                user.getId(), start, end);
     }
 
     public ExpenseResponse addExpense(ExpenseRequest request, User user) {
@@ -39,6 +43,8 @@ public class ExpenseService {
         expense.setCategory(normalizeCategory(request.getCategory()));
         expense.setPaymentMethod(normalizeOptional(request.getPaymentMethod()));
         expense.setDate(request.getDate());
+        expense.setClientId(UUID.randomUUID().toString());
+        expense.setModifiedAt(Instant.now());
         expense.setUser(user);
 
         return toResponse(expenseRepository.save(expense));
@@ -51,12 +57,16 @@ public class ExpenseService {
         if (!expense.getUser().getId().equals(user.getId())) {
             throw new ForbiddenOperationException("You can only edit your own expenses");
         }
+        if (expense.isDeleted()) {
+            throw new ResourceNotFoundException("Expense not found");
+        }
 
         expense.setDescription(request.getDescription());
         expense.setAmount(request.getAmount());
         expense.setCategory(normalizeCategory(request.getCategory()));
         expense.setPaymentMethod(normalizeOptional(request.getPaymentMethod()));
         expense.setDate(request.getDate());
+        expense.setModifiedAt(Instant.now());
 
         return toResponse(expenseRepository.save(expense));
     }
@@ -68,8 +78,11 @@ public class ExpenseService {
         if (!expense.getUser().getId().equals(user.getId())) {
             throw new ForbiddenOperationException("You can only delete your own expenses");
         }
+        if (expense.isDeleted()) return;
 
-        expenseRepository.delete(expense);
+        expense.setDeleted(true);
+        expense.setModifiedAt(Instant.now());
+        expenseRepository.save(expense);
     }
 
     // Blank/missing category defaults to OTHER; custom names stored trimmed.

@@ -4,7 +4,7 @@ import com.expense.backend.entity.User;
 import com.expense.backend.enums.Provider;
 import com.expense.backend.enums.Role;
 import com.expense.backend.repository.UserRepository;
-import com.expense.backend.security.JwtService;
+import com.expense.backend.service.RefreshSessionService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,11 +23,16 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
     @Value("${app.frontend.url}")
     private String frontendUrl;
 
-    private final JwtService jwtService;
+    private final RefreshSessionService refreshSessionService;
+    private final AuthCookieService authCookieService;
     private final UserRepository userRepository;
 
-    public OAuth2SuccessHandler(JwtService jwtService, UserRepository userRepository) {
-        this.jwtService = jwtService;
+    public OAuth2SuccessHandler(
+            RefreshSessionService refreshSessionService,
+            AuthCookieService authCookieService,
+            UserRepository userRepository) {
+        this.refreshSessionService = refreshSessionService;
+        this.authCookieService = authCookieService;
         this.userRepository = userRepository;
     }
 
@@ -49,11 +54,12 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
             return userRepository.save(newUser);
         });
 
-        String token = jwtService.generateToken(user);
+        var session = refreshSessionService.issue(user);
+        authCookieService.write(response, session);
 
         String redirectUrl = UriComponentsBuilder
                 .fromUriString(frontendUrl + "/oauth2/callback")
-                .queryParam("token", token)
+                .queryParam("signedIn", "true")
                 .build().toUriString();
 
         getRedirectStrategy().sendRedirect(request, response, redirectUrl);

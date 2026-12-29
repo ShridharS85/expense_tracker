@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth } from './context/AuthContext';
+import { useAuth } from './context/auth';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
 import Login from './pages/Login';
@@ -15,6 +15,7 @@ import Profile from './pages/Profile';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import OAuth2Callback from './pages/OAuth2Callback';
+import { SyncProvider } from './offline/SyncContext';
 import './App.css';
 
 function App() {
@@ -30,11 +31,12 @@ function App() {
     return (
         <div className="app">
             {user ? (
-                <div className="app-shell">
-                    <Navbar />
-                    <main className="app-content">
-                        <div className="app-content-inner">
-                        <Routes>
+                <SyncProvider userId={user.userId}>
+                    <div className="app-shell">
+                        <Navbar />
+                        <main className="app-content">
+                            <div className="app-content-inner">
+                            <Routes>
                             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                             <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
                             <Route path="/add" element={<ProtectedRoute><AddTransaction /></ProtectedRoute>} />
@@ -45,10 +47,11 @@ function App() {
                             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
                             <Route path="/admin/users" element={<ProtectedRoute adminOnly><AdminUsers /></ProtectedRoute>} />
                             <Route path="*" element={<Navigate to="/dashboard" />} />
-                        </Routes>
+                                </Routes>
+                                </div>
+                            </main>
                         </div>
-                    </main>
-                </div>
+                </SyncProvider>
             ) : (
                 <div className="auth-shell">
                     <Routes>

@@ -5,6 +5,7 @@ import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { setTheme, getThemePreference, watchSystemTheme } from './utils/theme';
 import './index.css';
+import './pwa';
 
 /* Apply the saved theme before first paint so dark mode doesn't flash. */
 setTheme(getThemePreference());

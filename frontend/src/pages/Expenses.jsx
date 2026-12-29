@@ -3,7 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus, X, Pencil, ReceiptText, SearchX } from 'lucide-react';
 import { formatCurrency, formatDate, formatMonth, getUniqueMonths, todayISO, currencySymbol } from '../utils/formatDate';
 import { getExpenseCategories, categoryMeta, categoryClass, PAYMENT_METHODS } from '../utils/categories';
-import api from '../api/api';
+import { useAuth } from '../context/auth';
+import { useLocalTransactions } from '../offline/useLocalTransactions';
+import { deleteTransaction, saveTransaction } from '../offline/transactionStore';
 import EmptyState from '../components/EmptyState';
 import ConfirmDialog from '../components/ConfirmDialog';
 import './Expenses.css';
@@ -26,11 +28,11 @@ const emptyForm = {
 function Expenses() {
     const navigate = useNavigate();
     const location = useLocation();
-    const [expenses, setExpenses] = useState([]);
+    const { user } = useAuth();
+    const { transactions: expenses, loading, reload: fetchExpenses } = useLocalTransactions(user.userId, 'expense');
     const [form, setForm] = useState(emptyForm);
     const [editingId, setEditingId] = useState(null);
     const [showForm, setShowForm] = useState(false);
-    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [deletingId, setDeletingId] = useState(null);
@@ -51,35 +53,24 @@ function Expenses() {
             paymentMethod: expense.paymentMethod || 'Bank account',
             date: expense.date
         });
-        setEditingId(expense.id);
+        setEditingId(expense.clientId || expense.id);
         setShowForm(true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     useEffect(() => {
-        fetchExpenses();
-    }, []);
-
-    async function fetchExpenses() {
-        try {
-            const res = await api.get('/api/expenses');
-            setExpenses(res.data);
-            const editId = location.state?.editTransactionId;
-            if (editId !== undefined && editId !== null) {
-                const expense = res.data.find((item) => String(item.id) === String(editId));
-                if (expense) {
-                    handleEdit(expense);
-                } else {
-                    setError('Could not find the expense to edit.');
-                }
-                navigate(location.pathname, { replace: true, state: null });
-            }
-        } catch {
-            setError('Failed to load expenses');
-        } finally {
-            setLoading(false);
-        }
-    };
+        if (loading) return;
+        const editId = location.state?.editTransactionId;
+        if (editId === undefined || editId === null) return;
+        const timer = window.setTimeout(() => {
+            const expense = expenses.find((item) => String(item.id) === String(editId)
+                || String(item.clientId) === String(editId));
+            if (expense) handleEdit(expense);
+            else setError('Could not find the expense to edit.');
+            navigate(location.pathname, { replace: true, state: null });
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [loading, expenses, location.state, location.pathname, navigate]);
 
     const availableMonths = useMemo(() => getUniqueMonths(expenses), [expenses]);
 
@@ -146,7 +137,7 @@ function Expenses() {
         };
 
         try {
-            await api.put(`/api/expenses/${editingId}`, payload);
+            await saveTransaction(user.userId, 'expense', payload, editingId);
             await fetchExpenses();
             setForm(emptyForm);
             setEditingId(null);
@@ -169,13 +160,14 @@ function Expenses() {
         setDeletingId(id);
         setConfirmDeleteId(null);
         try {
-            await api.delete(`/api/expenses/${id}`);
+            await deleteTransaction(user.userId, 'expense', id);
             setError('');
             setForm(emptyForm);
             setEditingId(null);
             setShowForm(false);
             await fetchExpenses();
-        } catch {
+        } catch (error) {
+            console.error('Failed to delete expense locally', error);
             setError('Failed to delete expense');
         } finally {
             setDeletingId(null);

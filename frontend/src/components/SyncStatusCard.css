@@ -1,0 +1,94 @@
+.sync-status-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+}
+
+.sync-status-icon {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+    color: var(--brand-600);
+    background: var(--brand-50);
+}
+
+.sync-status-icon.is-offline {
+    color: var(--text-3);
+    background: var(--surface-2);
+}
+
+.sync-status-copy {
+    min-width: 0;
+    flex: 1;
+}
+
+.sync-status-copy h3 {
+    margin: 0 0 4px;
+    font-size: 15px;
+}
+
+.sync-status-copy strong {
+    display: block;
+    font-size: 13px;
+}
+
+.sync-status-copy p,
+.sync-status-copy small {
+    display: block;
+    margin: 3px 0 0;
+    color: var(--text-3);
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.sync-status-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    flex: none;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 11px;
+    color: var(--brand-600);
+    background: var(--brand-50);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 750;
+    cursor: pointer;
+}
+
+.sync-status-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.is-spinning {
+    animation: sync-spin 1s linear infinite;
+}
+
+@keyframes sync-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (max-width: 520px) {
+    .sync-status-card {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        padding: 16px;
+    }
+
+    .sync-status-copy {
+        flex-basis: calc(100% - 58px);
+    }
+
+    .sync-status-action {
+        width: 100%;
+    }
+}

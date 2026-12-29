@@ -1,15 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
     User, Mail, Calendar, Lock, Shield, Check, X, KeyRound,
     Bell, FileText, Globe, Sun, Moon, Smartphone, LogOut, CreditCard,
     Banknote, Wallet, AlertCircle, CheckCircle2,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import { setTheme, getThemePreference, resolveTheme } from '../utils/theme';
 import { getCurrency, setCurrency, formatCurrency, SUPPORTED_CURRENCIES, currencySymbol } from '../utils/formatDate';
 import { PAYMENT_METHODS } from '../utils/categories';
 import api from '../api/api';
+import { useLocalTransactions } from '../offline/useLocalTransactions';
+import { useSyncStatus } from '../offline/syncStatusContext';
+import SyncStatusCard from '../components/SyncStatusCard';
 import Spinner from '../components/Spinner';
 import './Profile.css';
 
@@ -32,13 +35,14 @@ function setPref(key, value) {
 }
 
 function Profile() {
-    const { logout } = useAuth();
+    const { user, logout } = useAuth();
+    const sync = useSyncStatus();
     const navigate = useNavigate();
+    const { transactions: expenses, error: expenseError } = useLocalTransactions(user.userId, 'expense');
+    const { transactions: incomes, error: incomeError } = useLocalTransactions(user.userId, 'income');
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [wallets, setWallets] = useState([]);
-    const [walletTotal, setWalletTotal] = useState(0);
-    const [walletLoadError, setWalletLoadError] = useState('');
+    const walletLoadError = expenseError || incomeError;
 
     const [editingName, setEditingName] = useState(false);
     const [name, setName] = useState('');
@@ -54,7 +58,23 @@ function Profile() {
     const [budgetAlerts, setBudgetAlerts] = useState(() => getPref('expense-tracker-budget-alerts', true));
     const [weeklySummary, setWeeklySummary] = useState(() => getPref('expense-tracker-weekly-summary', true));
 
-    useEffect(() => { fetchProfile(); fetchWallets(); }, []);
+    useEffect(() => { fetchProfile(); }, []);
+
+    const { wallets, walletTotal } = useMemo(() => {
+        const net = {};
+        expenses.forEach((expense) => {
+            const method = expense.paymentMethod || 'Bank account';
+            net[method] = (net[method] || 0) - Number(expense.amount || 0);
+        });
+        incomes.forEach((income) => {
+            const method = income.paymentMethod || 'Bank account';
+            net[method] = (net[method] || 0) + Number(income.amount || 0);
+        });
+        const rows = PAYMENT_METHODS
+            .filter((method) => net[method] !== undefined)
+            .map((method) => ({ method, total: net[method] }));
+        return { wallets: rows, walletTotal: rows.reduce((sum, row) => sum + row.total, 0) };
+    }, [expenses, incomes]);
 
     async function fetchProfile() {
         try {
@@ -65,31 +85,6 @@ function Profile() {
             setError('Failed to load profile');
         } finally {
             setLoading(false);
-        }
-    };
-
-    /* Wallets: net balance per payment method, derived from real transactions. */
-    async function fetchWallets() {
-        try {
-            const [expRes, incRes] = await Promise.all([api.get('/api/expenses'), api.get('/api/income')]);
-            const net = {};
-            (Array.isArray(expRes.data) ? expRes.data : []).forEach((e) => {
-                const m = e.paymentMethod || 'Bank account';
-                net[m] = (net[m] || 0) - Number(e.amount || 0);
-            });
-            (Array.isArray(incRes.data) ? incRes.data : []).forEach((i) => {
-                const m = i.paymentMethod || 'Bank account';
-                net[m] = (net[m] || 0) + Number(i.amount || 0);
-            });
-            const rows = PAYMENT_METHODS
-                .filter((m) => net[m] !== undefined)
-                .map((m) => ({ method: m, total: net[m] }));
-            setWallets(rows);
-            setWalletTotal(rows.reduce((s, r) => s + r.total, 0));
-            setWalletLoadError('');
-        } catch (err) {
-            console.error('Failed to load wallets', err);
-            setWalletLoadError('Could not load wallet data. Reload to try again.');
         }
     };
 
@@ -132,8 +127,11 @@ function Profile() {
         setCurrencyState(code);
     };
 
-    const handleSignOut = () => {
-        logout();
+    const handleSignOut = async () => {
+        if (sync.pending > 0 && !window.confirm(
+            `You have ${sync.pending} change${sync.pending === 1 ? '' : 's'} waiting to sync. They will remain on this device if you log out. Continue?`
+        )) return;
+        await logout();
         navigate('/login');
     };
 
@@ -164,6 +162,8 @@ function Profile() {
 
             {error && <div className="alert alert-error" role="alert"><AlertCircle size={18} /><span>{error}</span></div>}
             {success && <div className="alert alert-success" role="status"><CheckCircle2 size={18} /><span>{success}</span></div>}
+
+            <SyncStatusCard />
 
             <div className="surface-card profile">
                 <span className="avatar">{initials}</span>

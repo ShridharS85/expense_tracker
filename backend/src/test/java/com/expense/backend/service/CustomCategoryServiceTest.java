@@ -16,7 +16,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -37,7 +39,7 @@ class CustomCategoryServiceTest {
         User user = new User();
         user.setId(42L);
         CustomCategoryRequest request = request("  Pets   Care ", "expense");
-        when(repository.findByUserIdAndNormalizedName(42L, "pets care")).thenReturn(Optional.empty());
+        when(repository.findFirstByUserIdAndNormalizedNameAndDeletedFalse(42L, "pets care")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(CustomCategory.class))).thenAnswer(invocation -> {
             CustomCategory category = invocation.<CustomCategory>getArgument(0);
             category.setId(9L);
@@ -63,7 +65,7 @@ class CustomCategoryServiceTest {
         existing.setId(9L);
         existing.setName("Pets");
         existing.setType("expense");
-        when(repository.findByUserIdAndNormalizedName(42L, "pets")).thenReturn(Optional.of(existing));
+        when(repository.findFirstByUserIdAndNormalizedNameAndDeletedFalse(42L, "pets")).thenReturn(Optional.of(existing));
 
         CustomCategoryResponse result = service.createOrGet(request("pets", "expense"), user);
 
@@ -80,7 +82,7 @@ class CustomCategoryServiceTest {
         existing.setId(9L);
         existing.setName("Pets");
         existing.setType("expense");
-        when(repository.findByUserIdAndNormalizedName(42L, "pets"))
+        when(repository.findFirstByUserIdAndNormalizedNameAndDeletedFalse(42L, "pets"))
                 .thenReturn(Optional.empty(), Optional.of(existing));
         when(repository.saveAndFlush(any(CustomCategory.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate category"));
@@ -97,7 +99,7 @@ class CustomCategoryServiceTest {
         user.setId(42L);
 
         assertThrows(IllegalArgumentException.class, () -> service.createOrGet(request(" Food ", "expense"), user));
-        verify(repository, never()).findByUserIdAndNormalizedName(eq(42L), eq("food"));
+        verify(repository, never()).findFirstByUserIdAndNormalizedNameAndDeletedFalse(eq(42L), eq("food"));
     }
 
     @Test
@@ -111,7 +113,7 @@ class CustomCategoryServiceTest {
         existing.setType("expense");
         existing.setUser(user);
         when(repository.findByIdAndUserId(9L, 42L)).thenReturn(Optional.of(existing));
-        when(repository.findByUserIdAndNormalizedName(42L, "animals")).thenReturn(Optional.empty());
+        when(repository.findFirstByUserIdAndNormalizedNameAndDeletedFalse(42L, "animals")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(CustomCategory.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CustomCategoryResponse result = service.update(9L, request("Animals", "expense"), user);
@@ -143,7 +145,9 @@ class CustomCategoryServiceTest {
 
         service.delete(9L, user);
 
-        verify(repository).delete(existing);
+        assertTrue(existing.isDeleted());
+        assertNotNull(existing.getModifiedAt());
+        verify(repository).save(existing);
     }
 
     private CustomCategoryRequest request(String name, String type) {

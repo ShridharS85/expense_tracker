@@ -16,7 +16,8 @@ import {
 import { useTheme, cssVar } from '../utils/theme';
 import { categoryMeta, getExpenseCategories, CategoryIcon } from '../utils/categories';
 import TransactionList from '../components/TransactionList';
-import api from '../api/api';
+import { useAuth } from '../context/auth';
+import { useLocalTransactions } from '../offline/useLocalTransactions';
 import './Analytics.css';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement);
@@ -49,9 +50,8 @@ function Analytics() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const theme = useTheme();
-    const [expenses, setExpenses] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState('');
+    const { user } = useAuth();
+    const { transactions: expenses, loading, error: loadError } = useLocalTransactions(user.userId, 'expense');
     const [mode, setMode] = useState('month');
     const [from, setFrom] = useState(() => periodFor('month', todayISO())[0]);
     const [to, setTo] = useState(() => periodFor('month', todayISO())[1]);
@@ -70,13 +70,6 @@ function Analytics() {
     const chartKeyRef = useRef('');
 
     const today = todayISO();
-
-    useEffect(() => {
-        api.get('/api/expenses')
-            .then((res) => setExpenses(Array.isArray(res.data) ? res.data : []))
-            .catch((err) => { console.error('Failed to load expenses', err); setLoadError('Could not load expenses.'); })
-            .finally(() => setLoading(false));
-    }, []);
 
     // re-read when data reloads (custom categories live in localStorage)
     // eslint-disable-next-line react-hooks/exhaustive-deps

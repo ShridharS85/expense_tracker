@@ -19,7 +19,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Configuration
@@ -28,6 +27,9 @@ public class SecurityConfig {
 
     @Value("${app.frontend.url}")
     private String frontendUrl;
+
+    @Value("${app.cors.allowed-origins:}")
+    private String configuredCorsOrigins;
 
     private final JwtAuthFilter jwtAuthFilter;
     private final OAuth2SuccessHandler oAuth2SuccessHandler;
@@ -52,6 +54,7 @@ public class SecurityConfig {
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         request -> request.getServletPath().startsWith("/api/")))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/health").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/oauth2/**").permitAll()
                         .requestMatchers("/login/oauth2/code/**").permitAll()
@@ -79,10 +82,14 @@ public class SecurityConfig {
 
         String origin = frontendUrl.trim().replaceAll("/+$", "");
 
-        List<String> origins = new ArrayList<>();
+        List<String> origins = new java.util.ArrayList<>();
         origins.add(origin);
-        origins.add("http://localhost:5173");
-        origins.add("http://127.0.0.1:5173");
+        for (String configuredOrigin : configuredCorsOrigins.split(",")) {
+            String normalized = configuredOrigin.trim().replaceAll("/+$", "");
+            if (!normalized.isEmpty() && !origins.contains(normalized)) {
+                origins.add(normalized);
+            }
+        }
 
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));

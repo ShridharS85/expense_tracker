@@ -5,6 +5,9 @@ import {
 } from 'lucide-react';
 import { setTheme, getThemePreference } from '../utils/theme';
 import { getCurrency, setCurrency, SUPPORTED_CURRENCIES, currencySymbol } from '../utils/formatDate';
+import { useAuth } from '../context/auth';
+import { saveUserSettings } from '../offline/transactionStore';
+import SyncStatusCard from '../components/SyncStatusCard';
 import './Settings.css';
 
 const PREFS = {
@@ -53,8 +56,10 @@ function applySettings(settings) {
 }
 
 function Settings() {
+    const { user } = useAuth();
     const [settings, setSettings] = useState(loadSettings);
     const [saved, setSaved] = useState(false);
+    const [saveError, setSaveError] = useState('');
 
     const update = (patch) => {
         setSettings((prev) => {
@@ -65,11 +70,18 @@ function Settings() {
         });
     };
 
-    const handleSave = (event) => {
+    const handleSave = async (event) => {
         event.preventDefault();
         applySettings(settings);
-        setSaved(true);
-        window.setTimeout(() => setSaved(false), 2200);
+        setSaveError('');
+        try {
+            await saveUserSettings(user.userId, settings);
+            setSaved(true);
+            window.setTimeout(() => setSaved(false), 2200);
+        } catch (error) {
+            console.error('Failed to store settings on this device', error);
+            setSaveError('Settings could not be stored on this device.');
+        }
     };
 
     return (
@@ -80,6 +92,8 @@ function Settings() {
                     <p className="page-subheading">Customize your experience</p>
                 </div>
             </div>
+
+            <SyncStatusCard />
 
             <form className="settings-card" onSubmit={handleSave}>
                 <div className="settings-section">
@@ -238,6 +252,7 @@ function Settings() {
                             <CheckCircle2 size={16} /> Settings saved
                         </span>
                     )}
+                    {saveError && <span className="settings-error" role="alert">{saveError}</span>}
                 </div>
             </form>
 

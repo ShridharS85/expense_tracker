@@ -2,13 +2,14 @@ package com.expense.backend.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
 
 @Entity
-@Table(
-        name = "custom_categories",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_custom_category_user_normalized_name",
-                columnNames = {"user_id", "normalized_name"}))
+@Table(name = "custom_categories", indexes = @Index(
+        name = "uk_custom_category_user_client_id",
+        columnList = "user_id,client_id",
+        unique = true))
 public class CustomCategory {
 
     @Id
@@ -32,6 +33,15 @@ public class CustomCategory {
 
     @Column(nullable = false, length = 16)
     private String icon;
+
+    @Column(name = "client_id", length = 36)
+    private String clientId;
+
+    @Column(name = "modified_at")
+    private Instant modifiedAt;
+
+    @Column
+    private boolean deleted;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
@@ -58,7 +68,22 @@ public class CustomCategory {
     public String getIcon() { return icon; }
     public void setIcon(String icon) { this.icon = icon; }
 
+    public String getClientId() { return clientId; }
+    public void setClientId(String clientId) { this.clientId = clientId; }
+
+    public Instant getModifiedAt() { return modifiedAt; }
+    public void setModifiedAt(Instant modifiedAt) { this.modifiedAt = modifiedAt; }
+
+    public boolean isDeleted() { return deleted; }
+    public void setDeleted(boolean deleted) { this.deleted = deleted; }
+
     @JsonIgnore
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
+
+    @PrePersist
+    void initializeSyncMetadata() {
+        if (clientId == null) clientId = UUID.randomUUID().toString();
+        if (modifiedAt == null) modifiedAt = Instant.now();
+    }
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import { Wallet, TrendingUp, ChartPie, ShieldCheck, Mail, Lock, User, AlertCircle, UserPlus } from 'lucide-react';
 import api from '../api/api';
 import './Register.css';

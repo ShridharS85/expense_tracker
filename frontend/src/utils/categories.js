@@ -158,7 +158,7 @@ export function removeCachedCustomCategory(categoryId) {
 function toCustomDef(c) {
     return {
         key: c.name, name: c.name, label: c.name, color: c.color, soft: c.soft,
-        icon: c.icon || 'tag', custom: true, type: c.type, id: c.id,
+        icon: c.icon || 'tag', custom: true, type: c.type, id: c.id, clientId: c.clientId,
     };
 }
 
@@ -171,13 +171,14 @@ export function getIncomeCategories() {
 }
 
 /** Validate a custom category name before it is sent to the server. */
-export function validateCustomCategory({ name }) {
+export function validateCustomCategory({ name, excludeId }) {
     const clean = String(name || '').trim().replace(/\s+/g, ' ');
     if (!clean) return { ok: false, error: 'Give the category a name.' };
     const all = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES];
     const exists = all.some((c) => c.key.toLowerCase() === clean.toLowerCase()
         || c.label.toLowerCase() === clean.toLowerCase())
-        || getCustomCategories().some((c) => c.name.toLowerCase() === clean.toLowerCase());
+        || getCustomCategories().some((c) => c.name.toLowerCase() === clean.toLowerCase()
+            && String(c.id) !== String(excludeId));
     if (exists) return { ok: false, error: `"${clean}" already exists — pick it from the grid.` };
     return { ok: true, name: clean };
 }

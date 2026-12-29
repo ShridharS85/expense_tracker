@@ -42,9 +42,9 @@ public class ReportService {
     // means no filtering (same as the old behaviour).
     public List<Expense> getExpensesForDateRange(User user, LocalDate startDate, LocalDate endDate, String category) {
         if (!hasCategoryFilter(category)) {
-            return expenseRepository.findByUserIdAndDateBetweenOrderByDateAsc(user.getId(), startDate, endDate);
+            return expenseRepository.findByUserIdAndDeletedFalseAndDateBetweenOrderByDateAsc(user.getId(), startDate, endDate);
         }
-        return expenseRepository.findByUserIdAndDateBetweenAndCategoryIgnoreCaseOrderByDateAsc(
+        return expenseRepository.findByUserIdAndDeletedFalseAndDateBetweenAndCategoryIgnoreCaseOrderByDateAsc(
                 user.getId(), startDate, endDate, category.trim());
     }
 
@@ -56,9 +56,9 @@ public class ReportService {
     // means no filtering. Rows with a null category never match a filter.
     public List<Income> getIncomeForDateRange(User user, LocalDate startDate, LocalDate endDate, String category) {
         if (!hasCategoryFilter(category)) {
-            return incomeRepository.findByUserIdAndDateBetweenOrderByDateAsc(user.getId(), startDate, endDate);
+            return incomeRepository.findByUserIdAndDeletedFalseAndDateBetweenOrderByDateAsc(user.getId(), startDate, endDate);
         }
-        return incomeRepository.findByUserIdAndDateBetweenAndCategoryIgnoreCaseOrderByDateAsc(
+        return incomeRepository.findByUserIdAndDeletedFalseAndDateBetweenAndCategoryIgnoreCaseOrderByDateAsc(
                 user.getId(), startDate, endDate, category.trim());
     }
 

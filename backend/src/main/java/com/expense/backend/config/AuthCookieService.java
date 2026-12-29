@@ -16,14 +16,17 @@ public class AuthCookieService {
     public static final String REFRESH_COOKIE = "refresh_token";
 
     private final boolean secure;
+    private final String sameSite;
     private final long accessExpiration;
     private final long refreshExpiration;
 
     public AuthCookieService(
             @Value("${app.auth.cookie-secure:false}") boolean secure,
+            @Value("${app.auth.cookie-same-site:Lax}") String sameSite,
             @Value("${app.jwt.expiration}") long accessExpiration,
             @Value("${app.jwt.refresh-expiration:604800000}") long refreshExpiration) {
         this.secure = secure;
+        this.sameSite = sameSite;
         this.accessExpiration = accessExpiration;
         this.refreshExpiration = refreshExpiration;
     }
@@ -43,7 +46,7 @@ public class AuthCookieService {
         ResponseCookie cookie = ResponseCookie.from(name, value)
                 .httpOnly(true)
                 .secure(secure)
-                .sameSite("Lax")
+                .sameSite(sameSite)
                 .path("/")
                 .maxAge(Duration.ofMillis(maxAgeMillis))
                 .build();

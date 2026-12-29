@@ -11,6 +11,8 @@ import com.expense.backend.repository.IncomeRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class IncomeService {
@@ -24,6 +26,7 @@ public class IncomeService {
     public List<IncomeResponse> getAllIncome(User user) {
         return incomeRepository.findAllByUserIdOrderByDateDesc(user.getId())
                 .stream()
+                .filter(income -> !income.isDeleted())
                 .map(this::toResponse)
                 .toList();
     }
@@ -35,6 +38,8 @@ public class IncomeService {
         income.setCategory(normalizeOptional(request.getCategory()));
         income.setPaymentMethod(normalizeOptional(request.getPaymentMethod()));
         income.setDate(request.getDate());
+        income.setClientId(UUID.randomUUID().toString());
+        income.setModifiedAt(Instant.now());
         income.setUser(user);
 
         return toResponse(incomeRepository.save(income));
@@ -47,12 +52,16 @@ public class IncomeService {
         if (!income.getUser().getId().equals(user.getId())) {
             throw new ForbiddenOperationException("You can only edit your own income");
         }
+        if (income.isDeleted()) {
+            throw new ResourceNotFoundException("Income not found");
+        }
 
         income.setDescription(request.getDescription());
         income.setAmount(request.getAmount());
         income.setCategory(normalizeOptional(request.getCategory()));
         income.setPaymentMethod(normalizeOptional(request.getPaymentMethod()));
         income.setDate(request.getDate());
+        income.setModifiedAt(Instant.now());
 
         return toResponse(incomeRepository.save(income));
     }
@@ -64,8 +73,11 @@ public class IncomeService {
         if (!income.getUser().getId().equals(user.getId())) {
             throw new ForbiddenOperationException("You can only delete your own income");
         }
+        if (income.isDeleted()) return;
 
-        incomeRepository.delete(income);
+        income.setDeleted(true);
+        income.setModifiedAt(Instant.now());
+        incomeRepository.save(income);
     }
 
     // Blank/missing optional string is stored as null.
