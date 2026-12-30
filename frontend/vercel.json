@@ -2,16 +2,19 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://expense-tracker-backend.onrender.com/api/:path*"
+      "destination": "https://expense-tracker-9iko.onrender.com/api/:path*"
     },
     {
       "source": "/oauth2/authorization/:path*",
-      "destination": "https://expense-tracker-backend.onrender.com/oauth2/authorization/:path*"
+      "destination": "https://expense-tracker-9iko.onrender.com/oauth2/authorization/:path*"
     },
     {
       "source": "/login/oauth2/code/:path*",
-      "destination": "https://expense-tracker-backend.onrender.com/login/oauth2/code/:path*"
+      "destination": "https://expense-tracker-9iko.onrender.com/login/oauth2/code/:path*"
     },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

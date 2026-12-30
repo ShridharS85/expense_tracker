@@ -74,30 +74,46 @@ If Any Changes Done in Code
 
 
 
-
-
 3. Create the Vercel Frontend
    - Click Create New Project -> Project -> click dropdown of username -> click Add GitHub Scope.
    - It will redirect to GitHub popup. In Repository Access, click Select Repositories, select expense_tracker repository, save it, and click Import.
-   - Then deploy popup will open. In that, select frontend as Root Directory.
-   - Set Root Directory to frontend. Vercel can normally detect build command and output directory automatically.
-   - Add environment variable VITE_API_URL only if frontend will call full Render backend URL directly.
-   - Keep VITE_API_URL empty because vercel.json will send all /api and Google login requests to the Render backend.
-   - Deploy main branch as Production. feature1 branch will create Preview deployment automatically after push.
+   - Then deploy popup will open. In that, set Root Directory to frontend.
+   - Vercel can normally detect build command and output directory automatically.
+   - In Add Environment Variable section, add VITE_API_URL only if frontend will call full Render backend URL directly.
+   - VITE_ is needed if frontend code reads VITE_API_URL, because Vite exposes only VITE_ variables to the browser.
+   - Add VITE_API_URL as Config, not Secret, because its value will be public in the browser.
+   - If frontend/vercel.json forwards /api and Google login requests to Render backend, do not add VITE_API_URL. Application will work without it.
+   - Vercel will not save VITE_API_URL without a value, so do not add empty key.
+   - If vercel.json does not forward those requests to Render, frontend page will open, but login and API calls will not work.
+   - Deploy main branch as Production.
+   - If feature1 branch is not showing in Deployments filter, do some change in that branch and push one new commit.
+   - This will trigger the Preview deployment, and then feature1 branch will show there.
+   - main branch will use fixed Production URL, and feature1 branch will get a separate Preview URL for testing.
 
-   Why feature1 is not showing:
-   - Remove Branch main filter in Deployments. Vercel shows Preview only for branches pushed to same connected GitHub repository after Vercel project is connected.
 
+https://expense-tracker-git-feature1-frontend-cca9.vercel.app/login
 
-
-
-
-
-
+ Google cloud Console
+   - Go to api and serverices and then credential and then create credential -> oauth2 client id 
+   - give application type as web application and application name expensetrackerporduction and callback url
+   - For feature1 branch testing, add feature1 callback URL in Google Console Authorized redirect URIs. Do not replace main Production callback URL.
+   - Example: https://expense-tracker-git-feature1-frontend-cca9.vercel.app/login/oauth2/code/google
+   - For feature1 testing, update backend environment FRONTEND_URL with feature1 Preview URL. After testing, update FRONTEND_URL back to main Production URL.
 
 
 
 4. Create the Render backend.
+    click on create new project give project and environment name it can be changed later
+    Go inside project clikc on create new instance choose new web service
+    click on credential under git provider choose username then configure in github and then enter password and select repository and save it 
+    in render click that repository and change branch and then root dorectory to backend 
+    choose free pland and add all environment variable add frontend env based on above vercel url 
+
+
+
+
+
+
    In Render, create a Blueprint from render.yaml and enter these values in the Render dashboard:
      DB_URL=jdbc:postgresql://<neon-host>/<database-name>?sslmode=require
      DB_USERNAME=<neon-username>
